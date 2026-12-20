@@ -1,4 +1,7 @@
 <script lang="ts">
+	import CaretDown from "phosphor-svelte/lib/CaretDown";
+	import SquaresFour from "phosphor-svelte/lib/SquaresFour";
+
 	import type { Action } from "$lib/Action";
 
 	import MagnifyingGlass from "phosphor-svelte/lib/MagnifyingGlass";
@@ -19,6 +22,7 @@
 	}
 	reload();
 
+	let collapsed = new Set<string>();
 	let query: string = "";
 	let filteredCategories: [string, { icon?: string; actions: Action[] }][] = [];
 	$: {
@@ -27,7 +31,11 @@
 			.sort((a, b) => (a[0] == PRODUCT_NAME ? -1 : b[0] == PRODUCT_NAME ? 1 : a[0].localeCompare(b[0])))
 			.map(([categoryName, { icon, actions }]): [string, { icon?: string; actions: Action[] }] => {
 				if (!categoryName.toLowerCase().includes(lowerCaseQuery)) {
-					actions = actions.filter((action) => action.name.toLowerCase().includes(lowerCaseQuery));
+					actions = actions.filter(
+						(action) =>
+							action.name.toLowerCase().includes(lowerCaseQuery) ||
+							$localisations?.[action.plugin]?.[action.uuid]?.Name?.toLowerCase().includes(lowerCaseQuery),
+					);
 				}
 				return [categoryName, { icon, actions }];
 			})
@@ -76,17 +84,33 @@
 	}
 </script>
 
-<div class="flex flex-col w-[18rem] h-full bg-neutral-900 border-l border-neutral-700">
-	<div class="flex flex-row items-center m-2 bg-neutral-700 border border-neutral-600 rounded-lg">
-		<MagnifyingGlass size="13" class="ml-2 mr-1 text-neutral-300" />
-		<input bind:value={query} class="w-full p-1 text-sm text-neutral-300" placeholder={$t("action_list.search_placeholder")} type="search" spellcheck="false" />
-	</div>
-
+<aside>
+	<header>
+		<h2>{$t("ui.actions")}</h2>
+		<label class="search"
+			><MagnifyingGlass size={18} /><input
+				bind:value={query}
+				aria-label={$t("action_list.search_placeholder")}
+				placeholder={$t("action_list.search_placeholder")}
+				type="search"
+				spellcheck="false"
+			/></label
+		>
+	</header>
 	<span id="action-list-hint" class="sr-only">{$t("action_list.hint")}</span>
-	<div class="grow overflow-auto select-none divide-y divide-neutral-800!">
-		{#each filteredCategories as [name, { icon, actions }]}
-			<details open>
-				<summary class="pl-4 py-3 text-lg font-semibold text-neutral-300 hover:bg-neutral-800 transition-colors cursor-pointer">
+	<div class="grow overflow-auto select-none px-2 pb-3">
+		{#each filteredCategories as [name, { icon, actions }] (name)}
+			<details
+				open={query.trim() ? true : !collapsed.has(name)}
+				on:toggle={(e) => {
+					if (!query.trim()) {
+						if (e.currentTarget.open) collapsed.delete(name);
+						else collapsed.add(name);
+						collapsed = collapsed;
+					}
+				}}
+			>
+				<summary>
 					{#if icon || (actions[0] && plugins.find((x) => x.id == actions[0].plugin) && categories[name].actions.every((x) => x.plugin == actions[0].plugin))}
 						<img
 							src={icon
@@ -94,16 +118,15 @@
 									? getWebserverUrl(icon)
 									: icon.replace("opendeck", "")
 								: getWebserverUrl(plugins.find((x) => x.id == actions[0].plugin).icon)}
-							alt={name}
-							class="w-5 h-5 rounded-xs ml-1 -mt-1 inline"
+							alt=""
+							class="size-5 rounded"
 						/>
-					{/if}
-					<span class="ml-1">{name}</span>
+					{:else}<SquaresFour size={20} />{/if}<span>{name}</span><small>{actions.length}</small><CaretDown size={16} />
 				</summary>
 				<div role="listbox" aria-label={name} aria-describedby="action-list-hint" tabindex="-1" on:keydown={handleListKeydown} on:focusin={handleListFocusin}>
 					{#each actions as action, i}
 						<div
-							class="flex flex-row items-center p-2 pl-6 bg-neutral-950 hover:bg-neutral-900 transition-colors border-t border-neutral-800 cursor-grab active:cursor-grabbing"
+							class="action"
 							draggable="true"
 							title={$localisations?.[action.plugin]?.[action.uuid]?.Tooltip ?? action.tooltip}
 							role="option"
@@ -124,13 +147,99 @@
 							<img
 								src={!action.icon.startsWith("opendeck/") ? getWebserverUrl(action.icon) : action.icon.replace("opendeck", "")}
 								alt=""
-								class="m-0.5 mr-3 w-11 h-11 rounded-lg border border-neutral-700 pointer-events-none"
+								class="size-7 rounded-md pointer-events-none"
+								loading="lazy"
 							/>
 							<span class="text-neutral-400">{$localisations?.[action.plugin]?.[action.uuid]?.Name ?? action.name}</span>
 						</div>
 					{/each}
 				</div>
 			</details>
-		{/each}
+		{:else}<p role="status" class="p-4 text-neutral-400">{$t("ui.empty")}</p>{/each}
 	</div>
-</div>
+</aside>
+
+<style>
+	aside {
+		width: clamp(244px, 26vw, 320px);
+		display: flex;
+		flex-direction: column;
+		background: var(--panel);
+		border-left: 1px solid var(--line);
+		flex: none;
+	}
+	header {
+		padding: 16px;
+	}
+	h2 {
+		font-size: 16px;
+		font-weight: 500;
+		margin-bottom: 12px;
+	}
+	summary,
+	.action {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 6px 8px;
+		min-height: 40px;
+		border-radius: 8px;
+		cursor: pointer;
+	}
+	summary {
+		font-weight: 500;
+		background: var(--raised);
+		margin-bottom: 4px;
+	}
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	summary span,
+	.action span {
+		flex: 1;
+		overflow-wrap: anywhere;
+	}
+	summary small {
+		color: var(--muted);
+	}
+	details:not([open]) summary :global(svg:last-child) {
+		transform: rotate(-90deg);
+	}
+	details {
+		margin-bottom: 8px;
+	}
+	.action {
+		cursor: grab;
+		padding-left: 16px;
+		gap: 12px;
+	}
+	.action:active {
+		cursor: grabbing;
+		background: var(--selected);
+	}
+	/* One drag grip per row without mounting an icon component for each action. */
+	.action::after {
+		content: "";
+		width: 3px;
+		height: 3px;
+		border-radius: 50%;
+		background: currentColor;
+		color: var(--muted);
+		margin-right: 6px;
+		box-shadow:
+			0 -5px,
+			0 5px,
+			5px 0,
+			5px -5px,
+			5px 5px;
+		opacity: 0.5;
+	}
+	summary:hover,
+	.action:hover {
+		background: var(--hover);
+	}
+	.action:focus-visible,
+	summary:focus-visible {
+		outline-offset: -2px;
+	}
+</style>

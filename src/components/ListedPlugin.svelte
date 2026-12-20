@@ -2,7 +2,8 @@
 	export let icon: string;
 	export let name: string;
 	export let subtitle: string;
-	export let hidden: boolean = false;
+	export let actionable = true;
+	import { t } from "$lib/i18n";
 	export let disconnected: boolean = false;
 	export let action: () => void;
 	export let actionLabel: string = "";
@@ -10,21 +11,38 @@
 	export let secondaryActionLabel: string = "";
 </script>
 
-<div class="flex flex-row items-center m-2 p-2 bg-neutral-700 hover:bg-neutral-600 transition-colors border border-neutral-600 rounded-lg" class:hidden>
-	<img src={icon} class="w-24 h-24 rounded-lg" class:opacity-75={disconnected} alt={name} loading="lazy" />
-	<div class="ml-4 mr-2 text-neutral-300 wrap-anywhere" class:opacity-75={disconnected}>
-		<p class="font-semibold">{name}</p>
+<div class="plugin">
+	<img src={icon} class:opacity-75={disconnected} alt="" loading="lazy" />
+	<div class="grow wrap-anywhere text-neutral-400">
+		<p class="font-medium text-neutral-300">{name}</p>
 		<slot name="subtitle">{subtitle}</slot>
+		{#if disconnected}<span class="text-yellow-400">{$t("ui.offline")}</span>{/if}
 	</div>
-
-	<div class="flex flex-col ml-auto mr-4">
-		{#if secondaryAction}
-			<button on:click={secondaryAction} aria-label={secondaryActionLabel}>
-				<slot name="secondary" />
-			</button>
-		{/if}
-		<button on:click={action} aria-label={actionLabel}>
-			<slot />
-		</button>
-	</div>
+	{#if secondaryAction}<button class="icon-button" title={secondaryActionLabel} on:click={secondaryAction} aria-label={secondaryActionLabel}
+			><slot name="secondary" /></button
+		>{/if}
+	{#if actionable}<button class="icon-button" title={actionLabel} on:click={action} aria-label={actionLabel}><slot /></button>{/if}
 </div>
+
+<style>
+	.plugin {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		border-bottom: 1px solid var(--line);
+		padding: 12px 0;
+		font-size: 13px;
+	}
+	.plugin:hover {
+		background: var(--raised);
+	}
+	p {
+		font-size: 14px;
+	}
+	img {
+		width: 44px;
+		height: 44px;
+		border-radius: 8px;
+		margin-right: 4px;
+	}
+</style>

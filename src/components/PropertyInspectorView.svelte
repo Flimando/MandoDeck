@@ -1,11 +1,14 @@
 <script lang="ts">
+	import X from "phosphor-svelte/lib/X";
+
 	import type { ActionInstance } from "$lib/ActionInstance";
 	import type { DeviceInfo } from "$lib/DeviceInfo";
 	import type { Profile } from "$lib/Profile";
 
+	import { localisations } from "$lib/settings";
 	import { t } from "$lib/i18n";
 	import { getWebserverUrl, getWebSocketPort } from "$lib/ports";
-	import { inspectedInstance } from "$lib/propertyInspector";
+	import { inspectedInstance, inspectedParentAction } from "$lib/propertyInspector";
 
 	import { invoke } from "@tauri-apps/api/core";
 	import { listen } from "@tauri-apps/api/event";
@@ -178,6 +181,27 @@
 			}
 		}
 	});
+	$: current = instances.find((i) => i.context === $inspectedInstance);
+	function selectedPosition(selection: typeof $inspectedInstance, deviceId: string, instance?: ActionInstance) {
+		if (typeof selection === "string") {
+			if (!instance) return;
+			const [, , controller, index] = selection.split(".");
+			return { controller, position: Number(index) };
+		}
+		if (selection?.device === deviceId) return selection;
+	}
+	function controlLabel(selection: ReturnType<typeof selectedPosition>, device: DeviceInfo, translate: typeof $t) {
+		if (!selection) return "";
+		const { position, controller } = selection;
+		if (controller === "Encoder") return translate("device_view.encoder") + " " + (position + 1);
+		if (controller === "Infobar") return "Infobar " + (position + 1);
+		const keyCount = device.rows * device.columns;
+		if (position >= keyCount) return translate("device_view.touchpoint") + " " + (position - keyCount + 1);
+		const row = String.fromCharCode(65 + Math.floor(position / device.columns));
+		return translate("device_view.key") + " " + row + ((position % device.columns) + 1);
+	}
+	$: location = controlLabel($inspectedParentAction ?? selectedPosition($inspectedInstance, device.id, current), device, $t);
+	const modifier = navigator.userAgent.toLowerCase().includes("mac") ? "⌘" : "Ctrl";
 </script>
 
 <svelte:window
@@ -188,14 +212,32 @@
 	}}
 />
 
-<div class="grow min-h-64 max-h-96 overflow-auto bg-neutral-800 border-t border-neutral-700" bind:this={iframeContainer}>
+<div class="inspector-header">
+	<strong>{location || $t("property_inspector.title")}</strong>
+	{#if current}<span>{$localisations?.[current.action.plugin]?.[current.action.uuid]?.Name ?? current.action.name}</span>{/if}
+	{#if !current?.action.property_inspector && !$inspectedParentAction}<span class="hint">{$t(!location ? "ui.select" : current ? "ui.none" : "ui.drop")}</span
+		>{/if}
+</div>
+<div class="inspector" bind:this={iframeContainer}>
 	<button
 		bind:this={iframeClosePopup}
 		on:click={() => closePopup(iframePopupsOpen[iframePopupsOpen.length - 1])}
-		class="absolute top-2 right-2 text-2xl text-neutral-300 font-bold hidden"
+		aria-label={$t("settings.close")}
+		class="absolute top-2 right-2 text-neutral-300 hidden"
 	>
-		✕
+		<X size={18} />
 	</button>
+	{#if !current?.action.property_inspector && !iframePopupsOpen.length}
+		<div class="empty">
+			{#if $inspectedParentAction}<span>{$t("parent_action_view.drag_copy")}</span>{:else if current || !location}
+				<span><kbd>F2</kbd>{$t("key.edit")}</span>
+				<span><kbd>{modifier} + C</kbd>{$t("key.copy")}</span>
+				<span><kbd>Del</kbd>{$t("key.delete")}</span>
+			{:else}
+				<span><kbd>{modifier} + V</kbd>{$t("key.paste")}</span>
+			{/if}
+		</div>
+	{/if}
 	{#each instances as instance (instance.context)}
 		{#if instance.action.property_inspector}
 			<iframe
@@ -210,3 +252,65 @@
 		{/if}
 	{/each}
 </div>
+
+<style>
+	.inspector-header {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		padding: 12px 20px;
+		min-height: 44px;
+		background: var(--panel);
+		border-top: 1px solid var(--line);
+		white-space: nowrap;
+		overflow: hidden;
+	}
+	.inspector-header span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	strong {
+		color: var(--signal);
+		font-weight: 500;
+		flex: none;
+	}
+	.hint {
+		color: var(--secondary);
+		font-size: 13px;
+		margin-left: auto;
+	}
+	.inspector {
+		background: var(--panel);
+		height: clamp(200px, 33vh, 384px);
+		overflow: auto;
+		top: 0;
+		left: 0;
+	}
+	.empty {
+		height: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex-wrap: wrap;
+		gap: 16px;
+		color: var(--secondary);
+		font-size: 13px;
+		padding: 16px;
+	}
+	.empty span {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	kbd {
+		background: var(--raised);
+		border: 1px solid var(--edge);
+		border-bottom-width: 2px;
+		border-radius: 5px;
+		color: var(--ink);
+		font:
+			500 12px/20px "Deck UI",
+			sans-serif;
+		padding: 0 6px;
+	}
+</style>

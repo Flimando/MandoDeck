@@ -1,0 +1,17 @@
+:root {
+	--stage: #15171b;
+	--panel: #1e2127;
+	--raised: #292d35;
+	--hover: #353b45;
+	--line: #343941;
+	--edge: #464d58;
+	--ink: #eef1f5;
+	--secondary: #b6bdc9;
+	--muted: #99a2b2;
+	--signal: #72d6ce;
+	--selected: #213b3d;
+	--danger: #ff9898;
+	--radius: 8px;
+	--control: 32px;
+	--feedback: 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}

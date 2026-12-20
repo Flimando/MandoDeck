@@ -1,46 +1,54 @@
 <script lang="ts">
-	import { onDestroy, tick } from "svelte";
-
+	import { onMount } from "svelte";
 	export let show = false;
 	export let label = "";
-
-	let popupEl: HTMLDivElement;
-	let previousFocus: HTMLElement | null = null;
-
-	$: if (show) {
-		previousFocus = document.activeElement as HTMLElement | null;
-		tick().then(() => popupEl?.focus());
-	} else if (previousFocus) {
-		previousFocus.focus();
-		previousFocus = null;
+	export let width = 840;
+	let dialog: HTMLDialogElement;
+	onMount(() => () => dialog?.close());
+	$: if (dialog) {
+		if (show && !dialog.open) dialog.showModal();
+		if (!show && dialog.open) dialog.close();
 	}
-
-	onDestroy(() => previousFocus?.focus());
 </script>
 
-{#if show}
-	<div
-		bind:this={popupEl}
-		class="absolute top-0 left-0 m-2 p-4 w-[calc(100%-1rem)] h-[calc(100%-1rem)] bg-neutral-800 border border-neutral-700 rounded-lg z-30"
-		class:flex={$$slots.header || $$slots.footer}
-		class:flex-col={$$slots.header || $$slots.footer}
-		class:overflow-auto={!$$slots.header && !$$slots.footer}
-		role="dialog"
-		tabindex="-1"
-		aria-label={label}
-	>
-		{#if $$slots.header}
-			<div class="shrink-0">
-				<slot name="header" />
-			</div>
-		{/if}
-		<div class="flex-1" class:overflow-auto={$$slots.header || $$slots.footer}>
-			<slot />
-		</div>
-		{#if $$slots.footer}
-			<div class="shrink-0">
-				<slot name="footer" />
-			</div>
-		{/if}
-	</div>
-{/if}
+<dialog bind:this={dialog} aria-label={label} style:width={width + "px"} on:cancel={(event) => event.preventDefault()}>
+	{#if show}
+		{#if $$slots.header}<header><slot name="header" /></header>{/if}
+		<div class="body"><slot /></div>
+	{/if}
+</dialog>
+
+<style>
+	dialog {
+		margin: auto;
+		padding: 0;
+		background: var(--panel);
+		color: var(--ink);
+		border: 1px solid var(--edge);
+		border-radius: 16px;
+		max-width: calc(100vw - 40px);
+		max-height: calc(100vh - 40px);
+		box-shadow: 0 20px 64px #0006;
+	}
+	dialog[open] {
+		display: flex;
+		flex-direction: column;
+	}
+	dialog::backdrop {
+		background: #07090cb8;
+	}
+	header {
+		padding: 12px 20px;
+		border-bottom: 1px solid var(--line);
+	}
+	header :global(h2) {
+		font-size: 18px;
+		font-weight: 500;
+		line-height: 32px;
+		margin: 0;
+	}
+	.body {
+		overflow: auto;
+		padding: 20px;
+	}
+</style>

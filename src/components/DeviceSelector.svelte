@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SquaresFour from "phosphor-svelte/lib/SquaresFour";
+
 	import type { DeviceInfo } from "$lib/DeviceInfo";
 	import type { Profile } from "$lib/Profile";
 
@@ -57,24 +59,17 @@
 			(async () => {
 				const width = Math.min(idealWidth, screen.availWidth);
 				const height = Math.min(idealHeight, screen.availHeight);
-				await window.setMinSize(new LogicalSize(width, height));
+				await window.setMinSize(new LogicalSize(Math.min(width, 800), Math.min(height, 600)));
 				await window.setSize(new LogicalSize(width, height));
 			})();
 		}
-	}
-
-	let measure: HTMLSpanElement;
-	let selectWidth = 0;
-	$: if (value && measure && devices[value]) {
-		measure.textContent = devices[value].name;
-		selectWidth = measure.offsetWidth + 20;
 	}
 </script>
 
 {#if Object.keys(devices).length > 0}
 	<div class="select-device-wrapper">
-		<span bind:this={measure} class="invisible fixed whitespace-pre pointer-events-none text-xl font-semibold" aria-hidden="true"></span>
-		<select bind:value style:width="{selectWidth}px" aria-label={$t("device_selector.device")}>
+		<SquaresFour size={18} />
+		<select bind:value title={devices[value]?.name} aria-label={$t("device_selector.device")}>
 			<option value="" disabled selected>{$t("device_selector.choose_device")}</option>
 
 			{#each Object.entries(devices).sort() as [id, device]}

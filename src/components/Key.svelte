@@ -147,6 +147,7 @@
 		timeouts.push(setTimeout(() => (showOk = false), 1.5e3));
 	});
 
+	let dropping = false;
 	let canvas: HTMLCanvasElement;
 	let lock = new CanvasLock();
 	export let size = 144;
@@ -192,15 +193,15 @@
 		label + (slot ? ": " + slot.action.name + (state?.show && (state?.text_override || state?.text) ? " - " + (state.text_override || state.text) : "") : "");
 </script>
 
-<div class="relative" style={`transform: scale(${(112 /* desired inner size */ / size) * scale});`}>
+<div class="well" class:dial={context?.controller === "Encoder"} class:bar={context?.controller === "Infobar"} class:touch={isTouchPoint} style:--scale={scale}>
 	<canvas
 		bind:this={canvas}
-		class="relative border-3 border-neutral-700 rounded-3xl outline-none outline-offset-2 outline-blue-500"
-		style={`margin: ${-((size + 3 * 2 /* border */ - 132) /* desired outer size */ / 2)}px;`}
-		class:outline-solid={active && ((slot && $inspectedInstance == slot.context) || (context && $inspectedInstance == context))}
-		class:rounded-full!={context?.controller == "Encoder"}
-		class:rounded-lg!={context?.controller == "Infobar"}
-		class:bg-black={slot != null}
+		class:occupied={!!slot}
+		class:dropping
+		class:selected={active && ((slot && $inspectedInstance == slot.context) || (context && $inspectedInstance == context))}
+		on:dragenter={(e) => (dropping = !!e.dataTransfer?.types.some((type) => type === "controller" || (!slot && type === "action")))}
+		on:dragleave={() => (dropping = false)}
+		on:drop={() => (dropping = false)}
 		{width}
 		{height}
 		draggable={slot != null}
@@ -229,18 +230,18 @@
 		on:contextmenu={contextMenu}
 	/>
 	{#if isTouchPoint && !slot}
-		<div class="absolute left-1/4 top-1/2 w-1/2 border-t-4 border-neutral-700 pointer-events-none"></div>
+		<div class="touch-line"></div>
 	{/if}
 </div>
 
 {#if $openContextMenu && $openContextMenu?.context == context}
-	<div
-		bind:this={contextMenuEl}
-		class="absolute w-32 font-semibold text-sm text-neutral-300 bg-neutral-700 border border-neutral-600 rounded-lg divide-y divide-neutral-600! z-10"
-		style={`left: ${$openContextMenu.x}px; top: ${$openContextMenu.y}px;`}
-	>
+	<div bind:this={contextMenuEl} class="menu" style={`left:min(${$openContextMenu.x}px,100vw - 188px); top:min(${$openContextMenu.y}px,100vh - 148px);`}>
 		{#if !slot}
-			<button class="flex flex-row items-center w-full p-2 hover:bg-neutral-600 transition-colors rounded-lg cursor-pointer" on:click|stopPropagation={paste}>
+			<button
+				class="flex flex-row items-center w-full p-2 hover:bg-neutral-600 transition-colors rounded-lg cursor-pointer"
+				disabled={!$copiedItem}
+				on:click|stopPropagation={paste}
+			>
 				<Clipboard size="18" class="text-neutral-300" />
 				<span class="ml-2">{$t("key.paste")}</span>
 			</button>
@@ -264,3 +265,101 @@
 {#if slot && showEditor}
 	<InstanceEditor bind:instance={slot} bind:showEditor />
 {/if}
+
+<style>
+	.well {
+		position: relative;
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: var(--pitch, 72px);
+		height: var(--pitch, 72px);
+	}
+	canvas {
+		width: calc(86% * var(--scale));
+		height: calc(86% * var(--scale));
+		border-radius: 18%;
+		background: #191c21;
+		box-shadow:
+			0 0 0 2px #101115,
+			0 2px 0 2px #ffffff20,
+			inset 0 1px 1px #ffffff30,
+			inset 0 -4px 8px #0005;
+		transition:
+			background-color var(--feedback),
+			outline-color var(--feedback);
+		cursor: pointer;
+	}
+	canvas.occupied {
+		background: black;
+		cursor: grab;
+	}
+	canvas:hover {
+		outline: 2px solid var(--muted);
+		outline-offset: 1px;
+	}
+	canvas.selected,
+	canvas.dropping {
+		outline: 3px solid var(--signal);
+		outline-offset: 2px;
+	}
+	canvas.dropping {
+		background: var(--selected);
+		outline-style: dashed;
+	}
+	canvas:focus-visible {
+		outline: 2px solid var(--signal);
+		outline-offset: 3px;
+	}
+	.dial canvas {
+		border-radius: 50%;
+		width: 68%;
+		height: 68%;
+		box-shadow:
+			0 0 0 3px #111317,
+			0 0 0 5px #565c65,
+			0 5px 8px 4px #0009;
+	}
+	.dial::after {
+		content: "";
+		position: absolute;
+		top: 17%;
+		width: 3px;
+		height: 10%;
+		background: var(--secondary);
+		pointer-events: none;
+	}
+	.bar {
+		width: calc(2 * var(--pitch));
+	}
+	.bar canvas {
+		width: 93%;
+		height: 43.5%;
+		border-radius: 6px;
+	}
+	.touch canvas {
+		border-radius: 50%;
+		height: 48%;
+		width: 48%;
+	}
+	.touch-line {
+		position: absolute;
+		width: 22%;
+		height: 3px;
+		background: var(--muted);
+		pointer-events: none;
+	}
+	.menu {
+		position: fixed;
+		z-index: 10;
+		width: 180px;
+		background: var(--raised);
+		border: 1px solid var(--edge);
+		box-shadow: 0 8px 24px #0006;
+		border-radius: 12px;
+		padding: 4px;
+	}
+	.menu button {
+		border-radius: 8px;
+	}
+</style>

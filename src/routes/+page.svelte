@@ -21,14 +21,16 @@
 	let selectedProfiles: { [id: string]: Profile } = {};
 
 	initPortBase();
+	$: document.documentElement.lang = $locale.replace("_", "-");
+	import { locale } from "$lib/i18n";
 </script>
 
 <svelte:window on:dragover={(event) => event.preventDefault()} on:drop={(event) => event.preventDefault()} />
 
 <div class="flex flex-row h-screen">
 	<div class="flex flex-col grow min-w-0">
-		<nav class="flex flex-row justify-between items-center p-3" class:hidden={$inspectedParentAction}>
-			<div class="flex flex-col items-start space-y-1">
+		<nav class="toolbar" class:hidden={$inspectedParentAction}>
+			<div class="selectors">
 				<DeviceSelector bind:devices bind:value={selectedDevice} bind:selectedProfiles bind:this={$deviceSelector} />
 				{#key selectedDevice}
 					{#if selectedDevice && devices[selectedDevice]}
@@ -37,7 +39,7 @@
 				{/key}
 			</div>
 
-			<div class="flex flex-row items-center space-x-2" class:mr-4={Object.keys(devices).length > 0}>
+			<div class="flex flex-row items-center space-x-2">
 				<PluginManager />
 				<SettingsView />
 			</div>
@@ -64,3 +66,22 @@
 
 	<ActionList bind:this={$actionList} />
 </div>
+
+<style>
+	.toolbar:not(.hidden),
+	.selectors {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-width: 0;
+	}
+	.toolbar {
+		justify-content: space-between;
+		padding: 12px 16px;
+		border-bottom: 1px solid var(--line);
+		background: var(--panel);
+	}
+	.selectors {
+		flex: 1;
+	}
+</style>
