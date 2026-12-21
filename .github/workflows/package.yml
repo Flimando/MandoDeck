@@ -167,13 +167,13 @@ jobs:
           test -f "$package"
           pacman -Qip "$package"
           pacman -Qlp "$package" | tee /tmp/mandodeck-files
-          grep -q 'usr/bin/opendeck$' /tmp/mandodeck-files
+          grep -q 'usr/bin/mandodeck$' /tmp/mandodeck-files
           grep -q 'usr/lib/mandodeck/plugins/com.amansprojects.starterpack.sdPlugin/manifest.json$' /tmp/mandodeck-files
           grep -q 'usr/share/applications/mandodeck.desktop$' /tmp/mandodeck-files
           grep -q 'usr/lib/udev/rules.d/40-streamdeck.rules$' /tmp/mandodeck-files
           pacman -U --noconfirm "$package"
-          ldd /usr/bin/opendeck | tee /tmp/mandodeck-ldd
-          ldd /usr/lib/mandodeck/plugins/com.amansprojects.starterpack.sdPlugin/x86_64-unknown-linux-gnu/bin/opendeck-starterpack | tee -a /tmp/mandodeck-ldd
+          ldd /usr/bin/mandodeck | tee /tmp/mandodeck-ldd
+          ldd /usr/lib/mandodeck/plugins/com.amansprojects.starterpack.sdPlugin/x86_64-unknown-linux-gnu/bin/mandodeck-starterpack | tee -a /tmp/mandodeck-ldd
           if grep -q 'not found' /tmp/mandodeck-ldd; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:

@@ -1,4 +1,4 @@
-# OpenDeck desktop UI
+# MandoDeck desktop UI
 
 See [Profiles and pages](profile-pages.md) for the current editor, screenshots, storage conventions and verification. The design review and backend comparison below document the first revision at `1807b0b`.
 
@@ -52,7 +52,7 @@ Tokens planned from the Unslop spacing, tokens, signs, CJK and visual references
 
 ## Implementation and visual review
 
-The application name, packaging and identifier stay OpenDeck for compatibility. The CSS tokens and UI-only font aliases live in src/tokens.css and src/app.css. Per-view rules live alongside the Svelte components. The one change under plugins is the private Starter Pack sdpi.css for its five built-in HTML documents. No third-party assets or HTML were patched. The window can shrink to 800 × 600 for larger devices, while the existing model-based opening size remains. When keys would fall below a 56px pitch the stage scrolls.
+MandoDeck uses the mandodeck executable and retains the legacy configuration identifier. The CSS tokens and UI-only font aliases live in src/tokens.css and src/app.css. Per-view rules live alongside the Svelte components. The one change under plugins is the private Starter Pack sdpi.css for its five built-in HTML documents. No third-party assets or HTML were patched. The window can shrink to 800 × 600 for larger devices, while the existing model-based opening size remains. When keys would fall below a 56px pitch the stage scrolls.
 
 Reviewed production builds in headless Chromium with the same simulated Tauri responses, original icons and local Starter Pack HTML. The screenshots illustrate fixtures. Catalogues, README responses, device IDs, profiles and plugin statuses are test inputs. No live installation, hardware or third-party plugin is depicted. The harness runs outside the shipped project.
 

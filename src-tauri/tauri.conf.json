@@ -15,19 +15,19 @@
 				"provides": ["opendeck"],
 				"conflicts": ["opendeck"],
 				"replaces": ["opendeck"],
-				"desktopTemplate": "bundle/opendeck.desktop",
+				"desktopTemplate": "bundle/mandodeck.desktop",
 				"files": {
 					"/etc/udev/rules.d/40-streamdeck.rules": "bundle/40-streamdeck.rules",
-					"/usr/share/metainfo/opendeck.metainfo.xml": "bundle/opendeck.metainfo.xml"
+					"/usr/share/metainfo/mandodeck.metainfo.xml": "bundle/mandodeck.metainfo.xml"
 				}
 			},
 			"rpm": {
 				"provides": ["opendeck"],
 				"obsoletes": ["opendeck"],
-				"desktopTemplate": "bundle/opendeck.desktop",
+				"desktopTemplate": "bundle/mandodeck.desktop",
 				"files": {
 					"/etc/udev/rules.d/40-streamdeck.rules": "bundle/40-streamdeck.rules",
-					"/usr/share/metainfo/opendeck.metainfo.xml": "bundle/opendeck.metainfo.xml"
+					"/usr/share/metainfo/mandodeck.metainfo.xml": "bundle/mandodeck.metainfo.xml"
 				}
 			}
 		},
@@ -45,12 +45,12 @@
 		}
 	},
 	"productName": "MandoDeck",
-	"mainBinaryName": "opendeck",
+	"mainBinaryName": "mandodeck",
 	"identifier": "opendeck",
 	"plugins": {
 		"deep-link": {
 			"desktop": {
-				"schemes": ["opendeck", "openaction", "streamdeck"]
+				"schemes": ["mandodeck", "opendeck", "openaction", "streamdeck"]
 			}
 		}
 	},

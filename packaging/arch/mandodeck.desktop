@@ -2,8 +2,8 @@
 Type=Application
 Name=MandoDeck
 Comment=Use stream controllers
-Exec=opendeck %u
+Exec=mandodeck %u
 Icon=mandodeck
 Terminal=false
 Categories=Utility;
-MimeType=x-scheme-handler/opendeck;x-scheme-handler/openaction;x-scheme-handler/streamdeck;
+MimeType=x-scheme-handler/mandodeck;x-scheme-handler/opendeck;x-scheme-handler/openaction;x-scheme-handler/streamdeck;

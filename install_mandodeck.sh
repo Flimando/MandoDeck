@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-GITHUB_REPO="nekename/OpenDeck"
-FLATHUB_APP_ID="me.amankhanna.opendeck"
-UDEV_RULES_URL="https://raw.githubusercontent.com/nekename/OpenDeck/refs/heads/release/src-tauri/bundle/40-streamdeck.rules"
-
+GITHUB_REPO="Flimando/MandoDeck"
 if [ -t 1 ]; then
     RED="\033[0;31m"
     GREEN="\033[0;32m"
@@ -95,11 +92,11 @@ fetch_latest_asset() {
 
     if has_cmd curl; then
         download_url=$(curl -s --retry 3 --retry-delay 3 "$api_url" |
-            grep -Eo "https://[^ \"]+${arch_pattern}\.${ext}([^\"]*)" |
+            grep -Eo "https://github.com/Flimando/MandoDeck/releases/download/[^ \"]+${arch_pattern}\.${ext}([^\"]*)" |
             head -n1 || true)
     elif has_cmd wget; then
         download_url=$(wget -qO- --tries=3 "$api_url" |
-            grep -Eo "https://[^ \"]+${arch_pattern}\.${ext}([^\"]*)" |
+            grep -Eo "https://github.com/Flimando/MandoDeck/releases/download/[^ \"]+${arch_pattern}\.${ext}([^\"]*)" |
             head -n1 || true)
     fi
 
@@ -116,7 +113,7 @@ download_with_retry() {
     local dest="$2"
 
     if has_cmd curl; then
-        curl -L --retry 3 --retry-delay 3 -o "$dest" "$url"
+        curl -fL --retry 3 --retry-delay 3 -o "$dest" "$url"
     else
         wget --tries=3 -O "$dest" "$url"
     fi
@@ -129,33 +126,6 @@ reload_udev_rules() {
         return 0
     fi
     msg_ok "Reloaded udev rules"
-}
-
-install_flatpak() {
-    msg_info "Installing ${FLATHUB_APP_ID} from Flathub"
-    if confirm "Install OpenDeck system-wide? (No = user install)"; then
-        if ! flatpak remote-list | grep -q flathub; then
-            msg_error "Flathub remote not found; please add Flathub before running this script"
-            exit 1
-        fi
-        tty_stdin flatpak install flathub "${FLATHUB_APP_ID}"
-    else
-        if ! flatpak remote-list --user | grep -q flathub; then
-            msg_error "Flathub remote not found; please add Flathub before running this script or try installing system-wide"
-            exit 1
-        fi
-        tty_stdin flatpak install --user flathub "${FLATHUB_APP_ID}"
-    fi
-    msg_ok "Installed ${FLATHUB_APP_ID} from Flathub"
-
-    msg_info "Installing udev rules"
-    tmp_rules="$(mktemp --suffix=.rules)"
-    download_with_retry "$UDEV_RULES_URL" "$tmp_rules"
-    sudo mv "$tmp_rules" /etc/udev/rules.d/40-streamdeck.rules
-    sudo chmod 644 /etc/udev/rules.d/40-streamdeck.rules
-    msg_ok "Installed udev rules"
-
-    reload_udev_rules
 }
 
 install_deb() {
@@ -197,10 +167,12 @@ install_rpm() {
 }
 
 install_arch() {
-    msg_info "Installing from Arch repositories"
-    tty_stdin sudo pacman -Sy opendeck
-    msg_ok "Installed from Arch repositories"
-
+    local dl tmpf
+    dl=$(fetch_latest_asset "pkg.tar.zst")
+    tmpf="$(mktemp --suffix=.pkg.tar.zst)"
+    download_with_retry "$dl" "$tmpf"
+    tty_stdin sudo pacman -U "$tmpf"
+    rm -f "$tmpf"
     reload_udev_rules
 }
 
@@ -229,7 +201,7 @@ install_wine_if_needed() {
             fi
             ;;
         arch)
-            tty_stdin sudo pacman -Sy wine wine-mono
+            tty_stdin sudo pacman -S --needed wine wine-mono
             ;;
         *)
             msg_error "No supported package manager found to install Wine; please install it manually"
@@ -266,7 +238,7 @@ install_node_if_needed() {
             fi
             ;;
         arch)
-            tty_stdin sudo pacman -Sy nodejs npm
+            tty_stdin sudo pacman -S --needed nodejs npm
             ;;
         *)
             msg_error "No supported package manager found to install Node.js; please install it manually"
@@ -278,21 +250,21 @@ install_node_if_needed() {
     fi
 }
 
-if [ -n "${OPENDECK_PKG_FAMILY:-}" ]; then
-    PKG_FAMILY="$OPENDECK_PKG_FAMILY"
+if [ -n "${MANDODECK_PKG_FAMILY:-}" ]; then
+    PKG_FAMILY="$MANDODECK_PKG_FAMILY"
     case "$PKG_FAMILY" in
     debian | rpm | arch | ublue)
-        msg_info "Using package family '${PKG_FAMILY}' from the OPENDECK_PKG_FAMILY environment variable"
+        msg_info "Using package family '${PKG_FAMILY}' from the MANDODECK_PKG_FAMILY environment variable"
         ;;
     *)
-        msg_error "Invalid OPENDECK_PKG_FAMILY value '${PKG_FAMILY}'"
+        msg_error "Invalid MANDODECK_PKG_FAMILY value '${PKG_FAMILY}'"
         msg_error "Supported values: debian, rpm, arch, ublue"
         exit 1
         ;;
     esac
 else
     PKG_FAMILY="$(detect_family)"
-    msg_info "Detected '${PKG_FAMILY}' package family (set the OPENDECK_PKG_FAMILY environment variable to debian, rpm, arch, or ublue to override)"
+    msg_info "Detected '${PKG_FAMILY}' package family (set the MANDODECK_PKG_FAMILY environment variable to debian, rpm, arch, or ublue to override)"
 fi
 
 case "$PKG_FAMILY" in
@@ -305,23 +277,9 @@ rpm)
 arch)
     install_arch
     ;;
-ublue)
-    install_flatpak
-    ;;
-unknown)
-    if has_cmd flatpak; then
-        msg_warn "No native package method found"
-        msg_info "You can continue by installing with Flatpak; if you experience issues, manually install OpenDeck natively"
-        if confirm "Install with Flatpak?"; then
-            install_flatpak
-        else
-            msg_error "Installation aborted"
-            exit 1
-        fi
-    else
-        msg_error "No usable installation method found; please install OpenDeck manually"
-        exit 1
-    fi
+*)
+    msg_error "No native package method available. See https://github.com/Flimando/MandoDeck/releases"
+    exit 1
     ;;
 esac
 
@@ -329,21 +287,8 @@ install_wine_if_needed
 install_node_if_needed
 
 msg_ok "Installation complete!"
-echo -e "${YELLOW}If you enjoy OpenDeck, please consider starring the project on GitHub: ${BLUE}https://github.com/${GITHUB_REPO}${RESET}"
+echo -e "${YELLOW}If you enjoy MandoDeck, please consider starring the project on GitHub: ${BLUE}https://github.com/${GITHUB_REPO}${RESET}"
 
-if confirm "Launch OpenDeck now?"; then
-    if [[ "$PKG_FAMILY" == "ublue" ]] || { [[ "$PKG_FAMILY" == "unknown" ]] && has_cmd flatpak; }; then
-        flatpak run "${FLATHUB_APP_ID}" &
-        msg_ok "Launched OpenDeck using Flatpak"
-    else
-        if [ -x /bin/opendeck ]; then
-            /bin/opendeck &
-            msg_ok "Launched OpenDeck from /bin"
-        elif has_cmd opendeck; then
-            opendeck &
-            msg_ok "Launched OpenDeck from PATH"
-        else
-            msg_warn "OpenDeck executable not found"
-        fi
-    fi
+if confirm "Launch MandoDeck now?"; then
+    mandodeck &
 fi

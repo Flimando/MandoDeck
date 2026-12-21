@@ -16,7 +16,8 @@ optdepends=('nodejs: JavaScript plugins' 'wine: Windows plugins'
             'wine-mono: .NET Windows plugins' 'powershell-bin: PowerShell plugins (AUR)')
 provides=("opendeck=$pkgver")
 conflicts=('opendeck' 'opendeck-bin' 'opendeck-git')
-options=('!debug')
+# GCC LTO objects from bundled zstd and AWS-LC cannot be linked by Rust's lld.
+options=('!debug' '!lto')
 
 build() {
   cd "$startdir/../.."
@@ -26,13 +27,13 @@ build() {
 
 package() {
   cd "$startdir/../.."
-  install -Dm755 src-tauri/target/release/opendeck "$pkgdir/usr/bin/opendeck"
+  install -Dm755 src-tauri/target/release/mandodeck "$pkgdir/usr/bin/mandodeck"
   # Tauri resolves Linux resources by productName (mandodeck), not mainBinaryName.
   install -d "$pkgdir/usr/lib/mandodeck"
   cp -a src-tauri/target/plugins "$pkgdir/usr/lib/mandodeck/"
   install -Dm644 packaging/arch/mandodeck.desktop "$pkgdir/usr/share/applications/mandodeck.desktop"
   install -Dm644 src-tauri/icons/icon.png "$pkgdir/usr/share/pixmaps/mandodeck.png"
-  install -Dm644 src-tauri/bundle/opendeck.metainfo.xml "$pkgdir/usr/share/metainfo/mandodeck.metainfo.xml"
+  install -Dm644 src-tauri/bundle/mandodeck.metainfo.xml "$pkgdir/usr/share/metainfo/mandodeck.metainfo.xml"
   install -Dm644 src-tauri/bundle/40-streamdeck.rules "$pkgdir/usr/lib/udev/rules.d/40-streamdeck.rules"
-  test -x "$pkgdir/usr/lib/mandodeck/plugins/com.amansprojects.starterpack.sdPlugin/x86_64-unknown-linux-gnu/bin/opendeck-starterpack"
+  test -x "$pkgdir/usr/lib/mandodeck/plugins/com.amansprojects.starterpack.sdPlugin/x86_64-unknown-linux-gnu/bin/mandodeck-starterpack"
 }

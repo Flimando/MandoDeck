@@ -1,9 +1,9 @@
 {
-	"name": "opendeck",
+	"name": "mandodeck",
 	"description": "Use stream controllers",
 	"author": "Aman Khanna (nekename)",
 	"license": "GPL-3.0-or-later",
-	"repository": "https://github.com/nekename/OpenDeck",
+	"repository": "https://github.com/Flimando/MandoDeck",
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",

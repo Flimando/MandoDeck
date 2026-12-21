@@ -788,7 +788,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "opendeck-starterpack"
+name = "mandodeck-starterpack"
 version = "0.0.0"
 dependencies = [
  "anyhow",

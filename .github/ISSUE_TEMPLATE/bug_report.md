@@ -10,8 +10,8 @@ labels: "bug"
 
 - [] I have searched the existing issues and believe this will not be a duplicate of any existing issue.
 - [] I understand that if this issue is about support for non-Elgato or non-Tacto hardware, it will be closed without explanation, as per issue #38, and that it should be raised in the repository of the plugin that provides support for the hardware.
-- [] I will provide the OpenDeck log file and the log files of plugins involved, where applicable.
+- [] I will provide the MandoDeck log file and the log files of plugins involved, where applicable.
 - [] I will provide my operating system information and method of installation, as well as any steps I have taken to troubleshoot the issue.
-- [] I certify that I am using the latest available version of OpenDeck, and that I will provide enough information to reproduce the issue.
+- [] I certify that I am using the latest available version of MandoDeck, and that I will provide enough information to reproduce the issue.
 
 ---

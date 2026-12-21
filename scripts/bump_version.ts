@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 
 const ROOT = new URL("../", import.meta.url);
-const METAINFO = new URL("../src-tauri/bundle/opendeck.metainfo.xml", import.meta.url);
+const METAINFO = new URL("../src-tauri/bundle/mandodeck.metainfo.xml", import.meta.url);
 const STARTERPACK_MANIFEST = new URL("../plugins/com.amansprojects.starterpack.sdPlugin/assets/manifest.json", import.meta.url);
 
 function usage(): never {
@@ -37,7 +37,7 @@ async function bumpCrateVersion(version: string) {
 	if (updated === section) throw new Error(`Cargo.toml already contains ${version}`);
 	await Deno.writeTextFile(manifest, toml.slice(0, pkgStart) + updated + toml.slice(nextHeader));
 
-	await run("cargo", ["update", "-p", "opendeck", "--manifest-path", manifest.pathname], cwd);
+	await run("cargo", ["update", "-p", "mandodeck", "--manifest-path", manifest.pathname], cwd);
 }
 
 async function bumpStarterPackManifestVersion(version: string) {
@@ -45,7 +45,7 @@ async function bumpStarterPackManifestVersion(version: string) {
 	const match = /(^\s*\"Version\"\s*:\s*)\"([^\"]+)\"/m.exec(json);
 	if (!match) throw new Error("Failed to find Version in starter pack manifest.json");
 	const current = match[2];
-	if (current === version) throw new Error(`Starter pack manifest.json already contains ${version}`);
+	if (current === version) return;
 
 	const updated = json.replace(match[0], `${match[1]}"${version}"`);
 	await Deno.writeTextFile(STARTERPACK_MANIFEST, updated);
@@ -60,12 +60,12 @@ async function prependMetainfoRelease(version: string) {
 		.filter(Boolean);
 
 	const xml = await Deno.readTextFile(METAINFO);
-	if (xml.includes(`version="${version}"`)) throw new Error(`opendeck.metainfo.xml already contains ${version}`);
+	if (xml.includes(`version="${version}"`)) throw new Error(`mandodeck.metainfo.xml already contains ${version}`);
 
 	const li = subjects.map((s) => `\t\t\t\t\t<li>${s}</li>`).join("\n");
 	const block = [
 		`\t\t<release version="${version}" date="${new Date().toISOString().split("T")[0]}">`,
-		`\t\t\t<url type="details">https://github.com/nekename/OpenDeck/releases/tag/v${version}</url>`,
+		`\t\t\t<url type="details">https://github.com/Flimando/MandoDeck/releases</url>`,
 		"\t\t\t<description>",
 		"\t\t\t\t<ul>",
 		li,
@@ -75,7 +75,7 @@ async function prependMetainfoRelease(version: string) {
 	].join("\n");
 
 	const updated = xml.replace(/^\s*<releases>\s*$/m, (m) => `${m}\n${block}`);
-	if (updated === xml) throw new Error("Failed to find <releases> in opendeck.metainfo.xml");
+	if (updated === xml) throw new Error("Failed to find <releases> in mandodeck.metainfo.xml");
 	await Deno.writeTextFile(METAINFO, updated);
 
 	console.log(subjects.map((s) => `- ${s}`).join("\n"));

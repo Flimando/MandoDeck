@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-	<id>opendeck</id>
+	<id>mandodeck</id>
 
 	<name>MandoDeck</name>
 	<summary>Use stream controllers</summary>
@@ -10,8 +10,8 @@
 	<url type="vcs-browser">https://github.com/Flimando/MandoDeck</url>
 	<url type="homepage">https://github.com/Flimando/MandoDeck</url>
 	<url type="bugtracker">https://github.com/Flimando/MandoDeck/issues</url>
-	<url type="faq">https://github.com/nekename/OpenDeck?tab=readme-ov-file#support</url>
-	<url type="contribute">https://github.com/nekename/OpenDeck?tab=readme-ov-file#building-from-source--contributing</url>
+	<url type="faq">https://github.com/Flimando/MandoDeck?tab=readme-ov-file#support</url>
+	<url type="contribute">https://github.com/Flimando/MandoDeck?tab=readme-ov-file#building-from-source--contributing</url>
 	<url type="donation">https://github.com/sponsors/nekename</url>
 	<url type="contact">https://discord.gg/26Nf8rHvaj</url>
 
@@ -30,19 +30,19 @@
 
 	<screenshots>
 		<screenshot type="default">
-			<image>https://github.com/nekename/OpenDeck/raw/release/.github/readme/mainmenu.png</image>
+			<image>https://github.com/Flimando/MandoDeck/raw/release/.github/readme/mainmenu.png</image>
 			<caption>Main menu</caption>
 		</screenshot>
 		<screenshot>
-			<image>https://github.com/nekename/OpenDeck/raw/release/.github/readme/multiaction.png</image>
+			<image>https://github.com/Flimando/MandoDeck/raw/release/.github/readme/multiaction.png</image>
 			<caption>Multi action</caption>
 		</screenshot>
 		<screenshot>
-			<image>https://github.com/nekename/OpenDeck/raw/release/.github/readme/plugins.png</image>
+			<image>https://github.com/Flimando/MandoDeck/raw/release/.github/readme/plugins.png</image>
 			<caption>Plugins</caption>
 		</screenshot>
 		<screenshot>
-			<image>https://github.com/nekename/OpenDeck/raw/release/.github/readme/profiles.png</image>
+			<image>https://github.com/Flimando/MandoDeck/raw/release/.github/readme/profiles.png</image>
 			<caption>Profiles</caption>
 		</screenshot>
 	</screenshots>
