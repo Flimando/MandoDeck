@@ -11,6 +11,9 @@
 	import Trash from "phosphor-svelte/lib/Trash";
 	import WarningCircle from "phosphor-svelte/lib/WarningCircle";
 	import ListedPlugin from "./ListedPlugin.svelte";
+	import PagedPluginList from "./PagedPluginList.svelte";
+	import { sortInstalledPlugins } from "$lib/pluginCatalogue";
+	import { onMount } from "svelte";
 	import PluginDetails from "./PluginDetails.svelte";
 	import Popup from "./Popup.svelte";
 	import Tooltip from "./Tooltip.svelte";
@@ -28,9 +31,30 @@
 	const fetch = window.fetchNative ?? window.fetch;
 
 	let showPopup: boolean;
-	setInterval(async () => {
-		if (showPopup) installed = await invoke("list_plugins");
-	}, 1e3);
+	let refreshPending = false;
+	let installedSnapshot = "";
+	async function refreshInstalled() {
+		if (refreshPending) return;
+		refreshPending = true;
+		try {
+			const next = sortInstalledPlugins(await invoke<any[]>("list_plugins"));
+			const snapshot = JSON.stringify(next);
+			if (snapshot !== installedSnapshot) {
+				installedSnapshot = snapshot;
+				installed = next;
+			}
+		} catch (error) {
+			console.warn("Could not refresh installed plugins:", error);
+		} finally {
+			refreshPending = false;
+		}
+	}
+	onMount(() => {
+		const timer = setInterval(() => {
+			if (showPopup && filter !== "store" && !openDetailsView && !choices) void refreshInstalled();
+		}, 3000);
+		return () => clearInterval(timer);
+	});
 
 	async function installPlugin(name: string, url: string | null, file: string | null, fallback_id: string | null) {
 		if (
@@ -49,7 +73,7 @@
 				buttons: { ok: $t("dialog.ok") },
 			});
 			$actionList?.reload();
-			installed = await invoke("list_plugins");
+			await refreshInstalled();
 		} catch (error: any) {
 			message(error, { title: $t("plugin_manager.install.error", { name }), buttons: { ok: $t("dialog.ok") } });
 		}
@@ -156,7 +180,7 @@
 			});
 			$actionList?.reload();
 			$deviceSelector?.reloadProfiles();
-			installed = await invoke("list_plugins");
+			await refreshInstalled();
 		} catch (error: any) {
 			message(error, { title: $t("plugin_manager.remove.error", { name: plugin.name }), buttons: { ok: $t("dialog.ok") } });
 		}
@@ -189,7 +213,7 @@
 	}
 
 	let installed: any[] = [];
-	(async () => (installed = await invoke("list_plugins")))();
+
 
 	let plugins: { [id: string]: GitHubPlugin } = {};
 	let loading = true;
@@ -238,6 +262,7 @@
 
 	let query = "";
 	let filter = "all";
+	$: if (showPopup && filter !== "store") void refreshInstalled();
 	$: term = query.trim().toLowerCase();
 	$: matches = installed.filter((p) => [p.name, p.id, p.version, $localisations?.[p.id]?.Name].some((v) => v?.toLowerCase().includes(term)));
 	$: catalogue = Object.entries(plugins).filter(([id, p]) => [p.name, id, p.author].some((v) => v?.toLowerCase().includes(term)));
@@ -251,7 +276,7 @@
 	});
 </script>
 
-<button class="icon-button" aria-label={$t("plugin_manager.button")} title={$t("plugin_manager.button")} on:click={() => (showPopup = true)}
+<button class="icon-button" aria-label={$t("plugin_manager.button")} title={$t("plugin_manager.button")} on:click={() => { showPopup = true; void refreshInstalled(); }}
 	><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
 		<rect x="1.5" y="1.5" width="6" height="6" rx="1.5" stroke="#61caff" stroke-width="2" />
 		<path d="M12 2h6v6h-6z" fill="#63da9e" transform="rotate(45 15 5)" />
@@ -295,7 +320,7 @@
 		{#if filter !== "store"}
 			<h2 class="mx-2 mt-4 mb-2 text-lg text-neutral-400">{$t("plugin_manager.installed")}</h2>
 			<div class="plugin-list">
-				{#each matches.sort( (a, b) => (a.builtin && !b.builtin ? -1 : b.builtin && !a.builtin ? 1 : a.has_settings_interface && !b.has_settings_interface ? -1 : b.has_settings_interface && !a.has_settings_interface ? 1 : a.id.localeCompare(b.id)), ) as plugin}
+				{#each matches as plugin (plugin.id)}
 					<ListedPlugin
 						icon={getWebserverUrl(plugin.icon)}
 						name={$localisations && $localisations[plugin.id] && $localisations[plugin.id].Name ? $localisations[plugin.id].Name : plugin.name}
@@ -365,8 +390,8 @@
 					<h2 class="font-semibold text-md text-neutral-400">{$t("plugin_manager.open_source")}</h2>
 					<Tooltip>{$t("plugin_manager.open_source.tooltip")}</Tooltip>
 				</div>
-				<div class="plugin-list">
-					{#if !catalogue.length}<p class="p-2 text-neutral-400">{$t("ui.empty")}</p>{/if}{#each catalogue as [id, plugin]}
+				<PagedPluginList items={catalogue} getKey={(item) => item[0]} let:item>
+						{@const [id, plugin] = item}
 						<ListedPlugin
 							icon="https://openactionapi.github.io/plugins/icons/{id}.png"
 							name={plugin.name}
@@ -385,8 +410,7 @@
 
 							<ArrowSquareOut size="18" class="text-neutral-400" />
 						</ListedPlugin>
-					{/each}
-				</div>
+				</PagedPluginList>
 			{/if}
 
 			<div class="flex flex-row items-center mt-6 mb-2">
@@ -416,8 +440,7 @@
 			{:else if !archive}
 				<h2 class="mx-2 mt-4 mb-2 text-md text-neutral-400">{$t("plugin_manager.loading.elgato")}</h2>
 			{:else}
-				<div class="plugin-list">
-					{#if !archive.length}<p class="p-2 text-neutral-400">{$t("ui.empty")}</p>{/if}{#each archive as plugin}
+				<PagedPluginList items={archive} getKey={(plugin) => plugin.id} let:item={plugin}>
 						<ListedPlugin
 							icon="https://plugins.amankhanna.me/icons/{plugin.id}.png"
 							name={plugin.name}
@@ -427,8 +450,7 @@
 						>
 							<CloudArrowDown size="18" class="text-neutral-400" />
 						</ListedPlugin>
-					{/each}
-				</div>
+				</PagedPluginList>
 			{/if}
 
 			{#if "Tacto Connect".toLowerCase().includes(term)}
@@ -505,7 +527,7 @@
 		min-width: 0;
 	}
 	.plugins {
-		height: min(660px, calc(100vh - 212px));
+		min-height: min(400px, calc(100vh - 212px));
 	}
 	.plugins h2 {
 		font-size: 16px;
@@ -514,7 +536,7 @@
 	}
 	.plugin-list {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(284px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(284px, 100%), 1fr));
 		gap: 0 20px;
 		margin: 0 8px;
 	}

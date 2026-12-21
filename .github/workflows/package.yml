@@ -8,7 +8,40 @@ on:
         required: true
 
 jobs:
+  prepare-release:
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.draft.outputs.release_id }}
+      tag: ${{ steps.draft.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        if: inputs.publish
+        with:
+          persist-credentials: false
+      - name: Create or reuse one draft for all platforms
+        id: draft
+        if: inputs.publish && github.ref == 'refs/heads/release' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' src-tauri/Cargo.toml | head -n1)
+          test -n "$version"
+          tag="mando-v${version}-${GITHUB_RUN_NUMBER}"
+          release=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" | jq -s --arg tag "$tag" 'map(.[]) | map(select(.tag_name == $tag)) | first // empty')
+          if [ -z "$release" ]; then
+            release=$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" -F draft=true -F prerelease=false \
+              -f name="MandoDeck v$version build $GITHUB_RUN_NUMBER" \
+              -f body="Native packages from commit $GITHUB_SHA. Review the draft and test hardware before publishing.")
+          fi
+          test "$(jq -r .draft <<< "$release")" = true
+          test "$(jq -r .target_commitish <<< "$release")" = "$GITHUB_SHA"
+          echo "release_id=$(jq -er .id <<< "$release")" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   bundle:
+    needs: prepare-release
     name: Bundle (${{ matrix.name }})
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 60
@@ -89,8 +122,75 @@ jobs:
         with:
           tauriScript: deno task tauri
           args: ${{ matrix.args }}
-          tagName: mando-v__VERSION__-${{ github.run_number }}
-          releaseName: MandoDeck v__VERSION__ build ${{ github.run_number }}
-          releaseBody: "Native packages from commit ${{ github.sha }}. Review the draft and test hardware before publishing."
+          releaseId: ${{ needs.prepare-release.outputs.release_id }}
+          tagName: ${{ needs.prepare-release.outputs.tag }}
           releaseDraft: true
           prerelease: false
+
+  arch-linux:
+    name: Bundle (arch-linux-x64)
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    permissions:
+      contents: read
+    timeout-minutes: 75
+    steps:
+      - name: Initialise Arch build environment
+        run: |
+          pacman -Syu --noconfirm --needed git ca-certificates
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: Native dependencies and non-root builder
+        run: |
+          pacman -S --noconfirm --needed deno rust librsvg cairo dbus fontconfig gdk-pixbuf2 glib2 glibc gtk3 hicolor-icon-theme libappindicator libgcc libsoup3 libxcb libxkbcommon libxkbcommon-x11 openssl systemd-libs webkit2gtk-4.1 libei wayland xdg-utils hidapi
+          useradd --create-home builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+      - name: Build native pacman package
+        env:
+          MANDODECK_BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          runuser -u builder -- env PKGEXT=.pkg.tar.zst MANDODECK_BUILD_NUMBER="$MANDODECK_BUILD_NUMBER" makepkg -p packaging/arch/PKGBUILD --noconfirm --nosign
+      - name: Verify package contents and linkage
+        run: |
+          set -eu
+          package=$(find . -maxdepth 1 -name 'mandodeck-*-x86_64.pkg.tar.zst' -print)
+          test -f "$package"
+          pacman -Qip "$package"
+          pacman -Qlp "$package" | tee /tmp/mandodeck-files
+          grep -q 'usr/bin/opendeck$' /tmp/mandodeck-files
+          grep -q 'usr/lib/mandodeck/plugins/com.amansprojects.starterpack.sdPlugin/manifest.json$' /tmp/mandodeck-files
+          grep -q 'usr/share/applications/mandodeck.desktop$' /tmp/mandodeck-files
+          grep -q 'usr/lib/udev/rules.d/40-streamdeck.rules$' /tmp/mandodeck-files
+          pacman -U --noconfirm "$package"
+          ldd /usr/bin/opendeck | tee /tmp/mandodeck-ldd
+          ldd /usr/lib/mandodeck/plugins/com.amansprojects.starterpack.sdPlugin/x86_64-unknown-linux-gnu/bin/opendeck-starterpack | tee -a /tmp/mandodeck-ldd
+          if grep -q 'not found' /tmp/mandodeck-ldd; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mandodeck-arch-linux-x64
+          retention-days: 7
+          if-no-files-found: error
+          path: mandodeck-*-x86_64.pkg.tar.zst
+
+  attach-arch:
+    name: Attach Arch package to draft
+    needs: [prepare-release, arch-linux]
+    if: inputs.publish && github.ref == 'refs/heads/release' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mandodeck-arch-linux-x64
+          path: arch-package
+      - name: Upload to the existing draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_ID: ${{ needs.prepare-release.outputs.release_id }}
+          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq .draft)" = true
+          gh release upload "$RELEASE_TAG" arch-package/mandodeck-*-x86_64.pkg.tar.zst --clobber

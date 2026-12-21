@@ -1,0 +1,38 @@
+# Build from the repository root: makepkg -p packaging/arch/PKGBUILD
+# The checked-out source is the source of truth (including Cargo.lock and deno.lock).
+pkgname=mandodeck
+pkgver=$(sed -n 's/^version = "\([^"]*\)"/\1/p' src-tauri/Cargo.toml | head -n1)
+pkgrel=${MANDODECK_BUILD_NUMBER:-1}
+pkgdesc='Desktop stream controller software based on OpenDeck'
+arch=('x86_64')
+url='https://github.com/Flimando/MandoDeck'
+license=('GPL-3.0-or-later')
+depends=('cairo' 'dbus' 'fontconfig' 'gdk-pixbuf2' 'glib2' 'glibc' 'gtk3'
+         'hicolor-icon-theme' 'libappindicator' 'libgcc' 'libsoup3' 'libxcb'
+         'libxkbcommon' 'libxkbcommon-x11' 'openssl' 'systemd-libs' 'webkit2gtk-4.1'
+         'libei' 'wayland' 'xdg-utils' 'hidapi')
+makedepends=('deno' 'git' 'rust' 'librsvg')
+optdepends=('nodejs: JavaScript plugins' 'wine: Windows plugins'
+            'wine-mono: .NET Windows plugins' 'powershell-bin: PowerShell plugins (AUR)')
+provides=("opendeck=$pkgver")
+conflicts=('opendeck' 'opendeck-bin' 'opendeck-git')
+options=('!debug')
+
+build() {
+  cd "$startdir"
+  deno install --frozen
+  deno task tauri build --no-bundle -- --locked
+}
+
+package() {
+  cd "$startdir"
+  install -Dm755 src-tauri/target/release/opendeck "$pkgdir/usr/bin/opendeck"
+  # Tauri resolves Linux resources by productName (mandodeck), not mainBinaryName.
+  install -d "$pkgdir/usr/lib/mandodeck"
+  cp -a src-tauri/target/plugins "$pkgdir/usr/lib/mandodeck/"
+  install -Dm644 packaging/arch/mandodeck.desktop "$pkgdir/usr/share/applications/mandodeck.desktop"
+  install -Dm644 src-tauri/icons/icon.png "$pkgdir/usr/share/pixmaps/mandodeck.png"
+  install -Dm644 src-tauri/bundle/opendeck.metainfo.xml "$pkgdir/usr/share/metainfo/mandodeck.metainfo.xml"
+  install -Dm644 src-tauri/bundle/40-streamdeck.rules "$pkgdir/usr/lib/udev/rules.d/40-streamdeck.rules"
+  test -x "$pkgdir/usr/lib/mandodeck/plugins/com.amansprojects.starterpack.sdPlugin/x86_64-unknown-linux-gnu/bin/opendeck-starterpack"
+}

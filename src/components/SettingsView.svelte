@@ -5,10 +5,9 @@
 	import ClockClockwise from "phosphor-svelte/lib/ClockClockwise";
 	import ClockCounterClockwise from "phosphor-svelte/lib/ClockCounterClockwise";
 	import Gear from "phosphor-svelte/lib/Gear";
-	import Heart from "phosphor-svelte/lib/Heart";
 	import Scroll from "phosphor-svelte/lib/Scroll";
-	import Star from "phosphor-svelte/lib/Star";
 	import Popup from "./Popup.svelte";
+	import AboutPanel from "./AboutPanel.svelte";
 	import SlidersHorizontal from "phosphor-svelte/lib/SlidersHorizontal";
 	import SquaresFour from "phosphor-svelte/lib/SquaresFour";
 	import Plugs from "phosphor-svelte/lib/Plugs";
@@ -20,6 +19,7 @@
 	import { PRODUCT_NAME } from "$lib/singletons";
 
 	import { invoke } from "@tauri-apps/api/core";
+	import type { BuildInfo } from "$lib/BuildInfo";
 	import { listen } from "@tauri-apps/api/event";
 	import { message } from "@tauri-apps/plugin-dialog";
 
@@ -34,8 +34,8 @@
 	let section = sections[0];
 
 	let showPopup: boolean;
-	let buildInfo: string;
-	(async () => (buildInfo = await invoke("get_build_info")))();
+	let buildInfo: BuildInfo | undefined;
+	invoke<BuildInfo>("get_build_info").then((info) => (buildInfo = info)).catch(console.error);
 
 	listen("device_brightness", ({ payload }: { payload: { action: string; value: number } }) => {
 		if (!$settings) return;
@@ -91,7 +91,7 @@
 		</nav>
 		{#key section}
 			<section>
-				<h3>{$t("ui." + section.id)}{section.id === "about" ? " " + PRODUCT_NAME : ""}</h3>
+				<h3>{$t("ui." + section.id)}</h3>
 				{#if section.id === "profiles"}
 					<slot />
 				{:else if section.id === "general" && $settings}
@@ -122,7 +122,7 @@
 						<label for="settings-autolaunch"
 							>{$t("settings.autolaunch").replace(/:$/, "")}<small>
 								{$t("settings.autolaunch.tooltip.1", { PRODUCT_NAME })}
-								{#if buildInfo?.split("</summary>")[0]?.includes("linux")}
+								{#if buildInfo?.os === "linux"}
 									<br />
 									{$t("settings.autolaunch.tooltip.2", { PRODUCT_NAME })}
 								{/if}
@@ -199,7 +199,7 @@
 							<input type="checkbox" bind:checked={$settings.disableelgato} id="settings-disableelgato" />
 						</div>
 					</div>
-					{#if !buildInfo?.split("</summary>")[0]?.includes("windows")}<div class="setting">
+					{#if buildInfo?.os !== "windows"}<div class="setting">
 							<label for="settings-separatewine"
 								>{$t("settings.separatewine").replace(/:$/, "")}<small>
 									{$t("settings.separatewine.tooltip", { PRODUCT_NAME })}
@@ -241,13 +241,7 @@
 						</button>
 					</div>
 				{:else if section.id === "about"}
-					<div class="my-4 text-neutral-400">{@html buildInfo ?? ""}</div>
-					<div class="files">
-						<button class="control" on:click={() => invoke("open_url", { url: "https://github.com/Flimando/MandoDeck" })}><Star size={18} />GitHub</button>
-						<button class="control" on:click={() => invoke("open_url", { url: "https://github.com/sponsors/nekename" })}
-							><Heart size={18} />GitHub Sponsors</button
-						>
-					</div>
+					<AboutPanel info={buildInfo} />
 				{/if}
 			</section>
 		{/key}

@@ -12,8 +12,8 @@
 </script>
 
 <div class="plugin">
-	<img src={icon} class:opacity-75={disconnected} alt="" loading="lazy" />
-	<div class="grow wrap-anywhere text-neutral-400">
+	<img src={icon} class:opacity-75={disconnected} alt="" width="44" height="44" loading="lazy" decoding="async" />
+	<div class="plugin-name grow min-w-0 wrap-anywhere text-neutral-400">
 		<p class="font-medium text-neutral-300">{name}</p>
 		<slot name="subtitle">{subtitle}</slot>
 		{#if disconnected}<span class="text-yellow-400">{$t("ui.offline")}</span>{/if}
@@ -36,12 +36,16 @@
 	.plugin:hover {
 		background: var(--raised);
 	}
+	.plugin-name { min-width: 0; }
+	.plugin :global(button.icon-button) { transition: none; }
 	p {
 		font-size: 14px;
 	}
 	img {
 		width: 44px;
 		height: 44px;
+		flex: none;
+		object-fit: contain;
 		border-radius: 8px;
 		margin-right: 4px;
 	}

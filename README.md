@@ -5,6 +5,8 @@ Desktop software for your Elgato Stream Deck, based on [OpenDeck](https://github
 > [!IMPORTANT]
 > MandoDeck builds and installers are available from the [Flimando/MandoDeck releases](https://github.com/Flimando/MandoDeck/releases). The upstream OpenDeck installation commands and third-party package listings below install **OpenDeck**, not this fork. MandoDeck keeps the existing OpenDeck configuration directory and plugin IDs for compatibility; it is intended to replace, not run alongside, an OpenDeck installation.
 
+**Arch Linux / CachyOS (x86_64):** download the MandoDeck `.pkg.tar.zst` from the fork's releases once available and install it with `sudo pacman -U ./mandodeck-*-x86_64.pkg.tar.zst`. The built-in plugin and udev rules are included. For PowerShell script plugins, install PowerShell 7 (`pwsh`) separately. See [CI and release documentation](docs/ci-release.md) for limitations.
+
 ![Main menu](.github/readme/mainmenu.png)
 [More screenshots](#showcase)
 
