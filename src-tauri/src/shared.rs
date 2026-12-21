@@ -448,6 +448,13 @@ pub struct ActionInstance {
 	pub children: Option<Vec<ActionInstance>>,
 }
 
+impl ActionInstance {
+	/// The bundled Switch Profile inspector is rendered by the host.
+	pub fn is_starterpack_switch_profile(&self) -> bool {
+		self.action.plugin == "com.amansprojects.starterpack.sdPlugin" && self.action.uuid == "com.amansprojects.starterpack.switchprofile"
+	}
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Profile {
 	pub id: String,

@@ -48,7 +48,13 @@ pub struct SwitchProfileEvent {
 	profile: String,
 }
 
-pub async fn switch_profile(event: SwitchProfileEvent) -> Result<(), anyhow::Error> {
+pub async fn switch_profile(event: SwitchProfileEvent, plugin: &str) -> Result<(), anyhow::Error> {
+	// Switch Profile is a selector, not a profile-creation action. A deleted
+	// target from an existing key must never be recreated by pressing it.
+	if plugin == "com.amansprojects.starterpack.sdPlugin" {
+		let mut locks = crate::store::profiles::acquire_locks_mut().await;
+		return crate::events::frontend::profiles::select_profile_locked(&event.device, &event.profile, &mut locks, false).await;
+	}
 	let app_handle = crate::APP_HANDLE.get().unwrap();
 	app_handle.get_webview_window("main").unwrap().emit("switch_profile", event)?;
 	Ok(())

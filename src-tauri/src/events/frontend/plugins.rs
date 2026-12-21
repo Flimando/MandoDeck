@@ -48,7 +48,11 @@ pub async fn list_plugins(app: AppHandle) -> Result<Vec<PluginInfo>, Error> {
 				continue;
 			};
 			plugins.push(PluginInfo {
-				name: manifest.name,
+				name: if id == "com.amansprojects.starterpack.sdPlugin" {
+					format!("{} Starter Pack", crate::shared::PRODUCT_NAME)
+				} else {
+					manifest.name
+				},
 				author: manifest.author,
 				icon: crate::shared::convert_icon(path.join(manifest.icon).to_str().unwrap().to_owned()),
 				version: manifest.version,

@@ -1,6 +1,9 @@
-# OpenDeck
+# MandoDeck
 
-Linux software for your Elgato Stream Deck
+Desktop software for your Elgato Stream Deck, based on [OpenDeck](https://github.com/nekename/OpenDeck).
+
+> [!IMPORTANT]
+> MandoDeck builds and installers are available from the [Flimando/MandoDeck releases](https://github.com/Flimando/MandoDeck/releases). The upstream OpenDeck installation commands and third-party package listings below install **OpenDeck**, not this fork. MandoDeck keeps the existing OpenDeck configuration directory and plugin IDs for compatibility; it is intended to replace, not run alongside, an OpenDeck installation.
 
 ![Main menu](.github/readme/mainmenu.png)
 [More screenshots](#showcase)

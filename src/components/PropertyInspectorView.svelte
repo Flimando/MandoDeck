@@ -1,14 +1,25 @@
 <script lang="ts">
+	import SwitchProfileInspector from "./SwitchProfileInspector.svelte";
+	import { isSwitchProfile } from "$lib/switchProfile";
+	import ActionIcon from "./ActionIcon.svelte";
+	import Pencil from "phosphor-svelte/lib/Pencil";
+	import { pageKey, pageNumber, destination } from "$lib/pages";
+	import { profileOperations } from "$lib/profileOperations";
+	import { onDestroy } from "svelte";
+	import X from "phosphor-svelte/lib/X";
+
 	import type { ActionInstance } from "$lib/ActionInstance";
 	import type { DeviceInfo } from "$lib/DeviceInfo";
 	import type { Profile } from "$lib/Profile";
 
 	import { t } from "$lib/i18n";
+	import { actionLabel } from "$lib/actionLabel";
 	import { getWebserverUrl, getWebSocketPort } from "$lib/ports";
-	import { inspectedInstance } from "$lib/propertyInspector";
+	import { inspectedInstance, inspectedParentAction } from "$lib/propertyInspector";
 
 	import { invoke } from "@tauri-apps/api/core";
 	import { listen } from "@tauri-apps/api/event";
+	import { message } from "@tauri-apps/plugin-dialog";
 
 	let iframes: { [context: string]: HTMLIFrameElement } = {};
 	let iframeContainer: HTMLDivElement;
@@ -16,7 +27,10 @@
 	let iframePopupsOpen: string[] = [];
 
 	export let device: DeviceInfo;
+	export let devices: Record<string, DeviceInfo>;
 	export let profile: Profile;
+	export let pages: string[];
+	export let edit: (controller: string, position: number) => void;
 
 	async function iframeOnLoad(event: Event, instance: ActionInstance) {
 		const iframe = iframes[instance.context] ?? event.target;
@@ -85,7 +99,7 @@
 		}
 	};
 
-	window.addEventListener("message", ({ data }) => {
+	function handleMessage({ data }: MessageEvent) {
 		if (data.event == "windowOpened") {
 			const iframe = iframes[data.payload];
 			iframe.style.position = "absolute";
@@ -159,7 +173,9 @@
 					iframes[data.payload.context]?.contentWindow?.postMessage({ event: "fetchError", payload: { id: data.payload.id, error } }, getWebserverUrl());
 				});
 		}
-	});
+	}
+	window.addEventListener("message", handleMessage);
+	onDestroy(() => window.removeEventListener("message", handleMessage));
 
 	const nonNull = <T,>(o: T | null): o is T => o != null;
 	$: instances = profile.keys
@@ -168,7 +184,7 @@
 		.concat(profile.sliders.filter(nonNull))
 		.concat(profile.infobars.filter(nonNull));
 
-	listen("plugin_reloaded", ({ payload }: { payload: string }) => {
+	const reloadListener = listen("plugin_reloaded", ({ payload }: { payload: string }) => {
 		for (const instance of instances) {
 			if (instance.action.plugin == payload && iframes[instance.context]) {
 				iframes[instance.context].src += "";
@@ -178,6 +194,62 @@
 			}
 		}
 	});
+	onDestroy(() => {
+		reloadListener.then((off) => off());
+	});
+	$: if (iframePopupsOpen.length && !instances.some((instance) => iframePopupsOpen.includes(instance.context))) {
+		for (const context of iframePopupsOpen) closePopup(context);
+	}
+	$: current = instances.find((i) => i.context === $inspectedInstance);
+	function selectedPosition(selection: typeof $inspectedInstance, deviceId: string, instance?: ActionInstance) {
+		if (typeof selection === "string") {
+			if (!instance) return;
+			const [, , controller, index] = selection.split(".");
+			return { controller, position: Number(index) };
+		}
+		if (selection?.device === deviceId && selection.profile === profile.id) return selection;
+	}
+	function controlLabel(selection: ReturnType<typeof selectedPosition>, device: DeviceInfo, translate: typeof $t) {
+		if (!selection) return "";
+		const { position, controller } = selection;
+		if (controller === "Encoder") return translate("device_view.encoder") + " " + (position + 1);
+		if (controller === "Infobar") return "Infobar " + (position + 1);
+		const keyCount = device.rows * device.columns;
+		if (position >= keyCount) return translate("device_view.touchpoint") + " " + (position - keyCount + 1);
+		const row = String.fromCharCode(65 + Math.floor(position / device.columns));
+		return translate("device_view.key") + " " + row + ((position % device.columns) + 1);
+	}
+	$: position = $inspectedParentAction ?? selectedPosition($inspectedInstance, device.id, current);
+	$: location = controlLabel(position, device, $t);
+	$: key = current && pageKey(current.action.uuid);
+
+	function updateSwitchSettings(updated: ActionInstance) {
+		const item = instances.find((instance) => instance.context === updated.context);
+		if (item && isSwitchProfile(item)) {
+			item.settings = updated.settings;
+			profile = profile;
+		}
+	}
+	$: target = current && key ? destination(pages, profile.id, current) : undefined;
+	async function choosePage(instance: ActionInstance, id: string) {
+		const index = profile.keys.indexOf(instance);
+		if (index < 0 || !pages.includes(id)) return;
+		const deviceId = device.id;
+		const profileId = profile.id;
+		try {
+			const updated = await profileOperations.run(deviceId, () =>
+				invoke<ActionInstance>("set_page_destination", { context: instance.context, target: id }),
+			);
+			// An earlier write can replace the object; compare stable context
+			// instead of object identity and only update the originating profile.
+			if (device.id === deviceId && profile.id === profileId && profile.keys[index]?.context === updated.context &&
+				pageKey(profile.keys[index]!.action.uuid) === "jump") {
+				profile.keys[index] = updated;
+			}
+		} catch (error) {
+			await message(String(error), { title: $t("pages.title") });
+		}
+	}
 </script>
 
 <svelte:window
@@ -188,16 +260,65 @@
 	}}
 />
 
-<div class="grow min-h-64 max-h-96 overflow-auto bg-neutral-800 border-t border-neutral-700" bind:this={iframeContainer}>
+<div class="inspector" bind:this={iframeContainer}>
 	<button
 		bind:this={iframeClosePopup}
 		on:click={() => closePopup(iframePopupsOpen[iframePopupsOpen.length - 1])}
-		class="absolute top-2 right-2 text-2xl text-neutral-300 font-bold hidden"
+		aria-label={$t("settings.close")}
+		class="absolute top-2 right-2 text-neutral-300 hidden"
 	>
-		✕
+		<X size={18} />
 	</button>
+	{#if current && !iframePopupsOpen.length}
+		<div class="inspector-header">
+			<ActionIcon action={current.action} />
+			<strong>{$actionLabel(current.action)}</strong>
+			<span>{location}</span>
+			{#if position && !$inspectedParentAction}
+				<button
+					class="icon-button"
+					title={$t("key.edit") + " (F2)"}
+					aria-label={$t("key.edit")}
+					on:click={() => position && edit(position.controller, position.position)}><Pencil size={18} /></button
+				>
+			{/if}
+		</div>
+	{/if}
+	{#if key && current && !iframePopupsOpen.length}
+		<div class="page-target">
+			<label for="page-target">{$t("pages.target")}</label>
+			{#if key === "jump"}
+				<select id="page-target" value={target ?? ""} on:change={(event) => current && choosePage(current, event.currentTarget.value)}>
+					{#if !target}<option disabled value="">{$t("pages.missing")}</option>{/if}
+					{#each pages as id}
+						<option value={id}>{$t("pages.page", { n: pageNumber(id) })}</option>
+					{/each}
+				</select>
+			{:else}
+				<output id="page-target">{target && pages.length > 1 ? $t("pages.page", { n: pageNumber(target) }) : $t("pages.addHint")}</output>
+			{/if}
+		</div>
+	{:else if current && isSwitchProfile(current) && !iframePopupsOpen.length}
+		{#key current.context}
+			<SwitchProfileInspector instance={current} {device} {devices} onSaved={updateSwitchSettings} />
+		{/key}
+	{:else if !current?.action.property_inspector && !iframePopupsOpen.length}
+		<div class="empty">
+			{#if current?.children && position}
+				<button
+					class="control"
+					on:click={() => {
+						if (position) $inspectedParentAction = { device: device.id, profile: profile.id, controller: position.controller, position: position.position };
+					}}>{$t("ui.actions")} ({current.children.length})</button
+				>
+			{:else if current}{$t("ui.none")}
+			{:else if $inspectedParentAction}{$t("parent_action_view.drag_copy")}
+			{:else if location}<strong>{location}</strong> {$t("ui.drop")}
+			{:else}{$t("ui.select")}{/if}
+		</div>
+	{/if}
 	{#each instances as instance (instance.context)}
-		{#if instance.action.property_inspector}
+		{#if instance.action.property_inspector && !isSwitchProfile(instance)}
 			<iframe
 				title={$t("property_inspector.title")}
 				class="w-full h-full hidden"
@@ -210,3 +331,59 @@
 		{/if}
 	{/each}
 </div>
+
+<style>
+	.inspector {
+		display: flex;
+		flex-direction: column;
+		flex: none;
+		height: clamp(172px, 30vh, 384px);
+		background: var(--panel);
+		border-top: 2px solid var(--line);
+		overflow: auto;
+		top: 0;
+		left: 0;
+	}
+	iframe {
+		flex: 1;
+		min-height: 0;
+	}
+	.inspector-header {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 8px 24px;
+		min-height: 50px;
+	}
+	strong {
+		font-weight: 600;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.inspector-header span {
+		color: var(--muted);
+		margin-left: auto;
+		flex: none;
+	}
+	.empty {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 12px;
+		color: var(--secondary);
+		padding: 16px;
+		text-align: center;
+	}
+	.page-target {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		margin: 8px 24px;
+		color: var(--secondary);
+	}
+	.page-target select {
+		min-width: 180px;
+	}
+</style>

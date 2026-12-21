@@ -12,6 +12,9 @@
 		"resources": { "target/plugins/": "plugins/" },
 		"linux": {
 			"deb": {
+				"provides": ["opendeck"],
+				"conflicts": ["opendeck"],
+				"replaces": ["opendeck"],
 				"desktopTemplate": "bundle/opendeck.desktop",
 				"files": {
 					"/etc/udev/rules.d/40-streamdeck.rules": "bundle/40-streamdeck.rules",
@@ -19,6 +22,8 @@
 				}
 			},
 			"rpm": {
+				"provides": ["opendeck"],
+				"obsoletes": ["opendeck"],
 				"desktopTemplate": "bundle/opendeck.desktop",
 				"files": {
 					"/etc/udev/rules.d/40-streamdeck.rules": "bundle/40-streamdeck.rules",
@@ -26,9 +31,12 @@
 				}
 			}
 		},
+		"windows": {
+			"wix": { "upgradeCode": "e903e8ae-bbf9-5612-b911-23e7c13a5f3c" }
+		},
 		"publisher": "Aman Khanna (nekename)",
 		"shortDescription": "Use stream controllers",
-		"longDescription": "OpenDeck is a desktop application for using stream controller devices like the Elgato Stream Deck. OpenDeck supports plugins made for the original Stream Deck SDK, allowing many plugins made for the Elgato software ecosystem to be used.",
+		"longDescription": "MandoDeck is a desktop application for stream controller devices based on OpenDeck. It supports plugins made for the original Stream Deck SDK.",
 		"category": "Productivity",
 		"icon": ["icons/icon.png", "icons/icon.icns", "icons/icon.ico"],
 		"macOS": {
@@ -36,7 +44,7 @@
 			"signingIdentity": "-"
 		}
 	},
-	"productName": "OpenDeck",
+	"productName": "MandoDeck",
 	"mainBinaryName": "opendeck",
 	"identifier": "opendeck",
 	"plugins": {
@@ -49,7 +57,7 @@
 	"app": {
 		"windows": [
 			{
-				"title": "OpenDeck",
+				"title": "MandoDeck",
 				"fullscreen": false,
 				"resizable": true,
 				"width": 800,

@@ -1,0 +1,20 @@
+:root {
+	--stage: #2d2d2d;
+	--panel: #2d2d2d;
+	--sidebar: #272727;
+	--well: #212121;
+	--raised: #393939;
+	--hover: #424242;
+	--line: #202020;
+	--edge: #515151;
+	--ink: #f3f3f3;
+	--secondary: #c4c4c4;
+	--muted: #adadad;
+	--focus: #1596ff;
+	--signal: #79bfff;
+	--selected: #284660;
+	--danger: #ff9898;
+	--radius: 5px;
+	--control: 32px;
+	--feedback: 150ms ease-out;
+}

@@ -11,13 +11,15 @@
 	import InstanceEditor from "./InstanceEditor.svelte";
 
 	import { t } from "$lib/i18n";
+	import { actionLabel } from "$lib/actionLabel";
+
 	import { copiedItem, inspectedInstance, inspectedParentAction, openContextMenu } from "$lib/propertyInspector";
 	import { CanvasLock, renderImage } from "$lib/rendererHelper";
 	import { settings } from "$lib/settings";
 
 	import { invoke } from "@tauri-apps/api/core";
 	import { listen } from "@tauri-apps/api/event";
-	import { tick } from "svelte";
+	import { onDestroy, tick } from "svelte";
 
 	export let context: Context | null;
 	export let label: string = "";
@@ -40,6 +42,11 @@
 	export let scale: number = 1;
 	export let isTouchPoint: boolean = false;
 	let pressed: boolean = false;
+	$: activeProfile = context?.profile;
+	$: if (activeProfile) {
+		pressed = false;
+		showEditor = false;
+	}
 
 	let state: ActionState | undefined;
 	$: {
@@ -50,11 +57,11 @@
 		}
 	}
 
-	listen("update_state", ({ payload }: { payload: { context: string; contents: ActionInstance | null } }) => {
+	const off_update_state = listen("update_state", ({ payload }: { payload: { context: string; contents: ActionInstance | null } }) => {
 		if (payload.context == slot?.context) slot = payload.contents;
 	});
 
-	listen("key_moved", ({ payload }: { payload: { context: Context; pressed: boolean } }) => {
+	const off_key_moved = listen("key_moved", ({ payload }: { payload: { context: Context; pressed: boolean } }) => {
 		if (JSON.stringify(context) == JSON.stringify(payload.context)) pressed = payload.pressed;
 	});
 
@@ -74,15 +81,7 @@
 
 	function onfocus() {
 		$openContextMenu = null;
-		if (!slot) {
-			$inspectedInstance = context;
-			return;
-		}
-		if (slot.action.uuid != "opendeck.multiaction" && slot.action.uuid != "opendeck.toggleaction") {
-			$inspectedInstance = slot.context;
-		} else {
-			$inspectedInstance = context;
-		}
+		$inspectedInstance = slot?.context ?? context;
 	}
 
 	let contextMenuEl: HTMLDivElement;
@@ -98,7 +97,7 @@
 	}
 
 	let showEditor = false;
-	function edit() {
+	export function edit() {
 		$openContextMenu = null;
 		showEditor = true;
 	}
@@ -114,8 +113,6 @@
 		$openContextMenu = null;
 		if (!$copiedItem || !context || !handlePaste) return;
 		await handlePaste($copiedItem, context);
-		await tick();
-		$inspectedInstance = `${context.device}.${context.profile}.${context.controller}.${context.position}.0`;
 	}
 
 	async function clear() {
@@ -132,21 +129,39 @@
 	let showAlert: boolean = false;
 	let showOk: boolean = false;
 	let timeouts: number[] = [];
-	listen("show_alert", ({ payload }: { payload: string }) => {
+	const off_show_alert = listen("show_alert", ({ payload }: { payload: string }) => {
 		if (!slot || payload != slot.context) return;
 		timeouts.forEach(clearTimeout);
 		showOk = false;
 		showAlert = true;
-		timeouts.push(setTimeout(() => (showAlert = false), 1.5e3));
+		timeouts = [setTimeout(() => (showAlert = false), 1.5e3)];
 	});
-	listen("show_ok", ({ payload }: { payload: string }) => {
+	const off_show_ok = listen("show_ok", ({ payload }: { payload: string }) => {
 		if (!slot || payload != slot.context) return;
 		timeouts.forEach(clearTimeout);
 		showAlert = false;
 		showOk = true;
-		timeouts.push(setTimeout(() => (showOk = false), 1.5e3));
+		timeouts = [setTimeout(() => (showOk = false), 1.5e3)];
 	});
 
+	onDestroy(() => {
+		timeouts.forEach(clearTimeout);
+		for (const listener of [off_update_state, off_key_moved, off_show_alert, off_show_ok]) listener.then((off) => off());
+	});
+
+	let dropping = false;
+	function allowed(transfer: DataTransfer | null) {
+		return !slot && !!context && !!transfer?.types.includes("opendeck-" + context.controller.toLowerCase());
+	}
+	$: selected =
+		active &&
+		!!context &&
+		(typeof $inspectedInstance === "string"
+			? slot?.context === $inspectedInstance
+			: $inspectedInstance?.device === context.device &&
+				$inspectedInstance.profile === context.profile &&
+				$inspectedInstance.controller === context.controller &&
+				$inspectedInstance.position === context.position);
 	let canvas: HTMLCanvasElement;
 	let lock = new CanvasLock();
 	export let size = 144;
@@ -189,33 +204,38 @@
 	}
 
 	$: accessibleLabel =
-		label + (slot ? ": " + slot.action.name + (state?.show && (state?.text_override || state?.text) ? " - " + (state.text_override || state.text) : "") : "");
+		label +
+		(slot ? ": " + $actionLabel(slot.action) + (state?.show && (state?.text_override || state?.text) ? " - " + (state.text_override || state.text) : "") : "");
 </script>
 
-<div class="relative" style={`transform: scale(${(112 /* desired inner size */ / size) * scale});`}>
+<div class="well" class:dial={context?.controller === "Encoder"} class:bar={context?.controller === "Infobar"} class:touch={isTouchPoint} style:--scale={scale}>
 	<canvas
 		bind:this={canvas}
-		class="relative border-3 border-neutral-700 rounded-3xl outline-none outline-offset-2 outline-blue-500"
-		style={`margin: ${-((size + 3 * 2 /* border */ - 132) /* desired outer size */ / 2)}px;`}
-		class:outline-solid={active && ((slot && $inspectedInstance == slot.context) || (context && $inspectedInstance == context))}
-		class:rounded-full!={context?.controller == "Encoder"}
-		class:rounded-lg!={context?.controller == "Infobar"}
-		class:bg-black={slot != null}
+		class:occupied={!!slot}
+		class:dropping
+		class:selected
+		aria-selected={active ? selected : undefined}
+		on:dragenter={(e) => (dropping = allowed(e.dataTransfer))}
+		on:dragleave={() => (dropping = false)}
+		on:drop={() => (dropping = false)}
 		{width}
 		{height}
-		draggable={slot != null}
+		draggable={active && slot != null}
 		{tabindex}
 		{role}
 		aria-label={accessibleLabel}
 		on:dragstart
-		on:dragover
+		on:dragover|preventDefault={(event) => {
+			if (event.dataTransfer)
+				event.dataTransfer.dropEffect = !allowed(event.dataTransfer) ? "none" : event.dataTransfer.types.includes("action") ? "copy" : "move";
+		}}
 		on:drop
 		on:click|stopPropagation={select}
 		on:dblclick|stopPropagation={triggerVirtualPress}
 		on:keydown={(e) => {
 			if (!active || !context) return;
 			if (e.key == "Enter") select(e);
-			else if (e.key == "F2") edit();
+			else if (slot && e.key == "F2") edit();
 			else if ((e.ctrlKey || e.metaKey) && e.key == "c") copy();
 			else if ((e.ctrlKey || e.metaKey) && e.key == "v") paste();
 			else if (e.key == "Delete") clear();
@@ -228,19 +248,25 @@
 		on:focus={onfocus}
 		on:contextmenu={contextMenu}
 	/>
+	{#if context?.controller === "Encoder" && slot}
+		<div aria-hidden="true" class="display">
+			<span>{$actionLabel(slot.action)}</span>
+			{#if state?.show && (state.text_override || state.text)}<strong>{state.text_override || state.text}</strong>{/if}
+		</div>
+	{/if}
 	{#if isTouchPoint && !slot}
-		<div class="absolute left-1/4 top-1/2 w-1/2 border-t-4 border-neutral-700 pointer-events-none"></div>
+		<div class="touch-line"></div>
 	{/if}
 </div>
 
 {#if $openContextMenu && $openContextMenu?.context == context}
-	<div
-		bind:this={contextMenuEl}
-		class="absolute w-32 font-semibold text-sm text-neutral-300 bg-neutral-700 border border-neutral-600 rounded-lg divide-y divide-neutral-600! z-10"
-		style={`left: ${$openContextMenu.x}px; top: ${$openContextMenu.y}px;`}
-	>
+	<div bind:this={contextMenuEl} class="menu" style={`left:min(${$openContextMenu.x}px,100vw - 188px); top:min(${$openContextMenu.y}px,100vh - 148px);`}>
 		{#if !slot}
-			<button class="flex flex-row items-center w-full p-2 hover:bg-neutral-600 transition-colors rounded-lg cursor-pointer" on:click|stopPropagation={paste}>
+			<button
+				class="flex flex-row items-center w-full p-2 hover:bg-neutral-600 transition-colors rounded-lg cursor-pointer"
+				disabled={!$copiedItem}
+				on:click|stopPropagation={paste}
+			>
 				<Clipboard size="18" class="text-neutral-300" />
 				<span class="ml-2">{$t("key.paste")}</span>
 			</button>
@@ -264,3 +290,113 @@
 {#if slot && showEditor}
 	<InstanceEditor bind:instance={slot} bind:showEditor />
 {/if}
+
+<style>
+	.well {
+		position: relative;
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: var(--stride, 72px);
+		height: var(--pitch, 72px);
+	}
+	canvas {
+		width: calc(var(--face, 60px) * var(--scale));
+		height: calc(var(--face, 60px) * var(--scale));
+		border-radius: 19%;
+		background: var(--well);
+		box-shadow: 0 0 0 3px #494949;
+		transition:
+			box-shadow var(--feedback),
+			background-color var(--feedback);
+		cursor: pointer;
+	}
+	canvas[role="presentation"] {
+		pointer-events: none;
+		box-shadow: none;
+	}
+	canvas.occupied {
+		background: black;
+		cursor: grab;
+	}
+	canvas:hover {
+		box-shadow: 0 0 0 3px #777;
+	}
+	canvas.selected,
+	canvas.dropping {
+		box-shadow: 0 0 0 3px var(--focus);
+	}
+	canvas:focus-visible {
+		outline: 2px solid var(--signal);
+		outline-offset: 5px;
+	}
+	.dial {
+		height: calc(var(--pitch) * 1.82);
+		padding-top: calc(var(--pitch) * 0.82);
+	}
+	.dial canvas,
+	.touch canvas {
+		border-radius: 50%;
+	}
+	.display {
+		position: absolute;
+		top: calc(var(--pitch) * 0.06);
+		width: calc(var(--pitch) * 0.96);
+		height: calc(var(--pitch) * 0.63);
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		font-size: clamp(10px, var(--pitch) * 0.115, 13px);
+		line-height: 1.4;
+		text-align: center;
+		pointer-events: none;
+	}
+	.display > * {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.display span {
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow-wrap: anywhere;
+		white-space: normal;
+	}
+	.display strong {
+		font-size: 1.2em;
+	}
+	.bar {
+		width: calc(2 * var(--pitch));
+	}
+	.bar canvas {
+		width: 90%;
+		height: 42%;
+		border-radius: 6px;
+	}
+	.touch canvas {
+		height: 48%;
+		width: 48%;
+	}
+	.touch-line {
+		position: absolute;
+		width: 22%;
+		height: 3px;
+		background: var(--muted);
+		pointer-events: none;
+	}
+	.menu {
+		position: fixed;
+		z-index: 10;
+		width: 180px;
+		background: var(--raised);
+		border: 1px solid var(--edge);
+		box-shadow: 0 8px 24px #0006;
+		border-radius: 12px;
+		padding: 4px;
+	}
+	.menu button {
+		border-radius: 8px;
+	}
+</style>
