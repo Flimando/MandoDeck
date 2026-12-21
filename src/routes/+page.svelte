@@ -7,6 +7,7 @@
 	import { initPortBase } from "$lib/ports";
 	import { inspectedInstance, inspectedParentAction } from "$lib/propertyInspector";
 	import { actionList, deviceSelector, profileManager } from "$lib/singletons";
+	import { wheelScroll } from "$lib/wheelScroll";
 	import ActionList from "../components/ActionList.svelte";
 	import DeviceSelector from "../components/DeviceSelector.svelte";
 	import DeviceView from "../components/DeviceView.svelte";
@@ -60,7 +61,7 @@
 
 <svelte:window on:dragover={(event) => event.preventDefault()} on:drop={(event) => event.preventDefault()} />
 
-<div class="flex flex-row h-screen">
+<div use:wheelScroll class="flex flex-row h-screen">
 	<div class="flex flex-col grow min-w-0">
 		<nav class="toolbar" class:hidden={$inspectedParentAction}>
 			<div class="selectors">
