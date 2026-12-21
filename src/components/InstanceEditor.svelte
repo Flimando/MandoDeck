@@ -5,6 +5,7 @@
 	import type { ActionInstance } from "$lib/ActionInstance";
 
 	import { t } from "$lib/i18n";
+	import { actionLabel } from "$lib/actionLabel";
 	import { renderImage, resizeImage } from "$lib/rendererHelper";
 
 	import { invoke } from "@tauri-apps/api/core";
@@ -67,10 +68,10 @@
 	}}
 />
 
-<Popup show={showEditor} label={instance.action.name} width={664}
+<Popup show={showEditor} label={$actionLabel(instance.action)} width={664}
 	><svelte:fragment slot="header"
 		><button class="close-button" on:click={() => (showEditor = false)} aria-label={$t("settings.close")}><X size={18} /></button>
-		<h2>{instance.action.name}</h2></svelte:fragment
+		<h2>{$actionLabel(instance.action)}</h2></svelte:fragment
 	>
 	<div class="editor">
 		<div class="flex flex-row">

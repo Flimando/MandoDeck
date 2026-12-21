@@ -1,6 +1,6 @@
 <script lang="ts">
-	import SquaresFour from "phosphor-svelte/lib/SquaresFour";
-
+	import { destination, pageKey } from "$lib/pages";
+	import type { Context } from "$lib/Context";
 	import type { DeviceInfo } from "$lib/DeviceInfo";
 	import type { Profile } from "$lib/Profile";
 
@@ -34,12 +34,31 @@
 		registered = [];
 	}
 
-	listen("switch_profile", async ({ payload }: { payload: { device: string; profile: string } }) => {
-		if (payload.device == value) {
-			$profileManager?.setProfile(payload.profile);
+	async function switchProfile(device: string, id: string) {
+		if (device === value && $profileManager) {
+			await $profileManager.setProfile(id);
 		} else {
-			await invoke("set_selected_profile", { device: payload.device, id: payload.profile });
-			selectedProfiles[payload.device] = await invoke("get_selected_profile", { device: payload.device });
+			await invoke("set_selected_profile", { device, id });
+			selectedProfiles[device] = await invoke("get_selected_profile", { device });
+		}
+	}
+	listen<{ device: string; profile: string }>("switch_profile", ({ payload }) => switchProfile(payload.device, payload.profile));
+
+	// Physical and virtual key presses share this event, including on background devices.
+	const navigating = new Set<string>();
+	listen<{ context: Context; pressed: boolean }>("key_moved", async ({ payload: { context, pressed } }) => {
+		const { device, position, controller } = context;
+		const active = selectedProfiles[device];
+		if (!pressed || controller !== "Keypad" || active?.id !== context.profile || navigating.has(device)) return;
+		const instance = active.keys[position];
+		if (!instance || !pageKey(instance.action.uuid)) return;
+		navigating.add(device);
+		try {
+			const ids = await invoke<string[]>("get_profiles", { device });
+			const id = destination(ids, active.id, instance);
+			if (id && id !== active.id && selectedProfiles[device]?.id === active.id) await switchProfile(device, id);
+		} finally {
+			navigating.delete(device);
 		}
 	});
 
@@ -68,7 +87,7 @@
 
 {#if Object.keys(devices).length > 0}
 	<div class="select-device-wrapper">
-		<SquaresFour size={18} />
+		<span aria-hidden="true">{devices[value]?.name}</span>
 		<select bind:value title={devices[value]?.name} aria-label={$t("device_selector.device")}>
 			<option value="" disabled selected>{$t("device_selector.choose_device")}</option>
 

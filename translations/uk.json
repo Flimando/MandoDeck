@@ -1,4 +1,20 @@
 {
+	"ui.keys": "Клавіші",
+	"ui.dials": "Регулятори",
+	"ui.collapse": "Згорнути все",
+	"ui.expand": "Розгорнути все",
+	"pages.title": "Сторінки",
+	"pages.page": "Сторінка {{n}}",
+	"pages.add": "Додати сторінку",
+	"pages.remove": "Видалити сторінку",
+	"pages.confirm": "Видалити сторінку {{n}} та її дії?",
+	"pages.deleteProfile": "Видалити профіль «{{id}}» з усіма сторінками?",
+	"pages.previous": "Попередня сторінка",
+	"pages.next": "Наступна сторінка",
+	"pages.jump": "Перейти до сторінки",
+	"pages.target": "Цільова сторінка",
+	"pages.missing": "Сторінки немає",
+	"pages.addHint": "Натисніть +, щоб додати сторінку.",
 	"ui.actions": "Дії",
 	"ui.empty": "Нічого не знайдено",
 	"ui.general": "Загальні",
@@ -165,5 +181,6 @@
 	"settings.sleep_when_computer_locked": "Сплячий режим при блокуванні комп'ютера:",
 	"settings.sleep_when_computer_locked.tooltip": "Якщо цей параметр увімкнено, пристрої переходитимуть у сплячий режим при блокуванні комп'ютера, а всі натискання клавіш пригнічуватимуться до розблокування.",
 	"settings.statistics": "Надсилати статистику:",
-	"settings.updatecheck": "Перевіряти оновлення:"
+	"settings.updatecheck": "Перевіряти оновлення:",
+	"pages.single": "Сторінка"
 }

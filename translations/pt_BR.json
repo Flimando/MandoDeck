@@ -1,4 +1,20 @@
 {
+	"ui.keys": "Teclas",
+	"ui.dials": "Botões giratórios",
+	"ui.collapse": "Recolher tudo",
+	"ui.expand": "Expandir tudo",
+	"pages.title": "Páginas",
+	"pages.page": "Página {{n}}",
+	"pages.add": "Adicionar página",
+	"pages.remove": "Excluir página",
+	"pages.confirm": "Excluir a página {{n}} e suas ações?",
+	"pages.deleteProfile": "Excluir o perfil “{{id}}” e todas as suas páginas?",
+	"pages.previous": "Página anterior",
+	"pages.next": "Próxima página",
+	"pages.jump": "Ir para a página",
+	"pages.target": "Destino",
+	"pages.missing": "Página ausente",
+	"pages.addHint": "Use + para adicionar outra página.",
 	"ui.actions": "Ações",
 	"ui.empty": "Nenhum resultado",
 	"ui.general": "Geral",
@@ -165,5 +181,6 @@
 	"settings.sleep_when_computer_locked": "Suspender quando o computador estiver bloqueado:",
 	"settings.sleep_when_computer_locked.tooltip": "Se esta opção estiver ativada, os dispositivos entrarão em modo de suspensão quando o computador for bloqueado, e todos os pressionamentos de teclas serão suprimidos até ele ser desbloqueado.",
 	"settings.statistics": "Contribuir com estatísticas:",
-	"settings.updatecheck": "Verificar atualizações:"
+	"settings.updatecheck": "Verificar atualizações:",
+	"pages.single": "Página"
 }

@@ -3,6 +3,7 @@
 
 	import X from "phosphor-svelte/lib/X";
 
+	import { pageKey } from "$lib/pages";
 	import type { Action } from "$lib/Action";
 	import type { ActionInstance } from "$lib/ActionInstance";
 	import type { Profile } from "$lib/Profile";
@@ -11,6 +12,7 @@
 	import Key from "./Key.svelte";
 
 	import { t } from "$lib/i18n";
+	import { actionLabel } from "$lib/actionLabel";
 	import { copiedItem, inspectedInstance, inspectedParentAction } from "$lib/propertyInspector";
 
 	import { invoke } from "@tauri-apps/api/core";
@@ -39,15 +41,19 @@
 		if (event.dataTransfer?.types.includes("action")) event.dataTransfer.dropEffect = "copy";
 	}
 
-	async function addAction(action: Action) {
+	export async function addAction(action: Action) {
 		if (
+			pageKey(action.uuid) ||
 			(parentUuid == "opendeck.multiaction" && !action.supported_in_multi_actions) ||
 			(parentUuid == "opendeck.toggleaction" && (action.uuid == "opendeck.multiaction" || action.uuid == "opendeck.toggleaction"))
 		) {
 			return;
 		}
 		let response: ActionInstance | null = await invoke("create_instance", { context: $inspectedParentAction, action });
-		if (response) profile.keys[$inspectedParentAction!.position] = response;
+		if (response && $inspectedParentAction && response.context === parentContext) {
+			profile.keys[$inspectedParentAction.position] = response;
+			$inspectedInstance = response.children?.[response.children.length - 1]?.context ?? null;
+		}
 	}
 
 	async function handleDrop({ dataTransfer }: DragEvent) {
@@ -73,6 +79,9 @@
 			profile.keys[$inspectedParentAction!.position]!.settings.delays?.splice(index - 1, 1);
 		}
 
+		if (!$inspectedInstance || !children.some((item) => item.context === $inspectedInstance)) {
+			$inspectedInstance = children[Math.min(index, children.length - 1)]?.context ?? null;
+		}
 		if (!refocus) return;
 
 		await tick();
@@ -98,7 +107,7 @@
 		const list = event.currentTarget as HTMLElement;
 		const items = Array.from(list.querySelectorAll("[role='listitem']"));
 		const currentIndex = items.indexOf(document.activeElement?.closest("[role='listitem']") as Element);
-		if (currentIndex == -1) return;
+		if (currentIndex == -1 || event.target !== items[currentIndex]) return;
 
 		event.preventDefault();
 
@@ -123,16 +132,20 @@
 		(items[newIndex] as HTMLElement).tabIndex = 0;
 		(items[newIndex] as HTMLElement).focus();
 	}
+	function exitParent() {
+		$inspectedInstance = parentContext;
+		$inspectedParentAction = null;
+	}
 </script>
 
 <svelte:window
 	on:keydown={(event) => {
-		if (event.key == "Escape") $inspectedParentAction = null;
+		if (event.key == "Escape") exitParent();
 	}}
 />
 
 <div class="px-6 pt-6 pb-4 text-neutral-300">
-	<button class="close-button" on:click={() => ($inspectedParentAction = null)} aria-label={$t("settings.close")}><X size={18} /></button>
+	<button class="close-button" on:click={exitParent} aria-label={$t("settings.close")}><X size={18} /></button>
 	<h1 class="font-semibold text-lg">{parentUuid == "opendeck.toggleaction" ? $t("parent_action_view.toggle") : $t("parent_action_view.multi")}</h1>
 </div>
 
@@ -148,17 +161,18 @@
 	{#each children as instance, index}
 		<!-- svelte-ignore a11y-no-noninteractive-tabindex a11y-no-noninteractive-element-interactions -->
 		<div
-			class="flex flex-row items-center mx-4 my-1 bg-neutral-700 hover:bg-neutral-600 transition-colors border border-neutral-600 rounded-lg focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-blue-500"
+			class="step"
 			class:chosen={$inspectedInstance === instance.context}
 			class:my-2={parentUuid == "opendeck.toggleaction"}
 			on:click|stopPropagation={() => ($inspectedInstance = instance.context)}
 			on:focus|stopPropagation={() => ($inspectedInstance = instance.context)}
 			on:keydown={(e) => {
-				if (e.key == "Delete") removeInstance(index, true);
+				if (e.target === e.currentTarget && e.key == "Delete") removeInstance(index, true);
 			}}
 			role="listitem"
 			tabindex={index == 0 ? 0 : -1}
 		>
+			<span class="step-index">{index + 1}</span>
 			<Key
 				inslot={instance}
 				context={null}
@@ -172,12 +186,12 @@
 					" " +
 					(index + 1)}
 			/>
-			<p class="ml-2 text-sm text-neutral-300">{instance.action.name}</p>
+			<p class="ml-2 text-sm text-neutral-300">{$actionLabel(instance.action)}</p>
 			<button
 				class="icon-button ml-auto mr-2"
 				on:click|stopPropagation={() => removeInstance(index)}
 				tabindex={-1}
-				aria-label={$t("parent_action_view.remove", { name: instance.action.name })}
+				aria-label={$t("parent_action_view.remove", { name: $actionLabel(instance.action) })}
 			>
 				<Trash size="18" class="text-neutral-400" />
 			</button>
@@ -202,7 +216,7 @@
 	{/each}
 	<!-- svelte-ignore a11y-no-noninteractive-tabindex a11y-no-noninteractive-element-interactions -->
 	<div
-		class="flex flex-row items-center mx-4 mt-2 mb-4 p-3 bg-neutral-700 hover:bg-neutral-600 transition-colors border border-dashed border-neutral-600 rounded-lg focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-blue-500"
+		class="flex flex-row items-center mx-6 mt-2 mb-4 p-3 bg-neutral-700 hover:bg-neutral-600 transition-colors border border-dashed border-neutral-600 rounded-lg focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-blue-500"
 		on:dragover={handleDragOver}
 		class:dropping
 		on:dragenter={() => (dropping = true)}
@@ -224,7 +238,31 @@
 </div>
 
 <style>
-	.chosen,
+	.step {
+		display: flex;
+		align-items: center;
+		margin: 3px 24px;
+		border-radius: 5px;
+		background: var(--sidebar);
+		border: 1px solid var(--edge);
+		--pitch: 56px;
+		--stride: 52px;
+		--face: 44px;
+		cursor: pointer;
+	}
+	.step-index {
+		min-width: 44px;
+		text-align: center;
+		color: var(--muted);
+	}
+	.step:hover {
+		background: var(--raised);
+	}
+	.step:focus-visible {
+		outline: none;
+		border-color: var(--signal);
+	}
+	.step.chosen,
 	.dropping {
 		border-color: var(--signal);
 		background: var(--selected);

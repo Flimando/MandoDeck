@@ -1,4 +1,20 @@
 {
+	"ui.keys": "키",
+	"ui.dials": "다이얼",
+	"ui.collapse": "모두 접기",
+	"ui.expand": "모두 펼치기",
+	"pages.title": "페이지",
+	"pages.page": "{{n}}페이지",
+	"pages.add": "페이지 추가",
+	"pages.remove": "페이지 삭제",
+	"pages.confirm": "{{n}}페이지와 지정된 동작을 삭제할까요?",
+	"pages.deleteProfile": "“{{id}}” 프로필과 모든 페이지를 삭제할까요?",
+	"pages.previous": "이전 페이지",
+	"pages.next": "다음 페이지",
+	"pages.jump": "페이지로 이동",
+	"pages.target": "대상 페이지",
+	"pages.missing": "페이지 없음",
+	"pages.addHint": "+로 페이지를 추가하세요.",
 	"ui.actions": "동작",
 	"ui.empty": "검색 결과 없음",
 	"ui.general": "일반",
@@ -165,5 +181,6 @@
 	"settings.sleep_when_computer_locked": "컴퓨터 잠금 시 절전:",
 	"settings.sleep_when_computer_locked.tooltip": "이 옵션을 켜면 컴퓨터가 잠길 때 장치가 절전 모드로 전환되고, 잠금이 풀릴 때까지 모든 키 입력이 무시됩니다.",
 	"settings.statistics": "통계 제공:",
-	"settings.updatecheck": "업데이트 확인:"
+	"settings.updatecheck": "업데이트 확인:",
+	"pages.single": "페이지"
 }

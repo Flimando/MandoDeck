@@ -1,5 +1,7 @@
 # OpenDeck desktop UI
 
+See [Profiles and pages](profile-pages.md) for the current editor, screenshots, storage conventions and verification. The design review and backend comparison below document the first revision at `1807b0b`.
+
 ## Baseline and design brief
 
 Stable [v2.14.3](https://github.com/nekename/OpenDeck/releases/tag/v2.14.3), commit `010bee1affb28e02ba5bdb961a1785fd680391f8`, also the fork's release branch at start. Use release as the comparison base. The default branch contains additional development work.

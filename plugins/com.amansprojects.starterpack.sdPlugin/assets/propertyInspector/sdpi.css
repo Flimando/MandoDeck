@@ -2,18 +2,18 @@
 /* Local to the bundled Starter Pack documents. */
 :root {
 	color-scheme: dark;
-	--accent: #72d6ce;
-	background: #1e2127;
-	color: #b6bdc9;
+	--accent: #79bfff;
+	background: #2d2d2d;
+	color: #c4c4c4;
 	font:
-		14px/20px system-ui,
+		13px/20px "Segoe UI", system-ui,
 		sans-serif;
 	accent-color: var(--accent);
 }
 body {
 	margin: 0 auto;
 	max-width: 820px;
-	padding: 4px 20px 16px;
+	padding: 4px 24px 16px;
 }
 .sdpi-item {
 	display: flex;
@@ -33,12 +33,12 @@ select {
 	font: inherit;
 	flex: 1;
 	min-width: 0;
-	color: #eef1f5;
-	border-radius: 8px;
-	border: 1px solid #464d58;
+	color: #f3f3f3;
+	border-radius: 4px;
+	border: 1px solid #525252;
 	padding: 4px 8px;
 	height: 32px;
-	background: #15171b;
+	background: #393939;
 }
 input:focus-visible,
 select:focus-visible,
@@ -53,7 +53,7 @@ input[type="checkbox"] {
 	height: 20px;
 	border: 0;
 	border-radius: 12px;
-	background: #464d58;
+	background: #525252;
 	padding: 3px;
 	cursor: pointer;
 }
@@ -63,14 +63,14 @@ input[type="checkbox"]::before {
 	width: 14px;
 	height: 14px;
 	border-radius: 50%;
-	background: #eef1f5;
+	background: #f3f3f3;
 }
 input:checked {
 	background: var(--accent);
 }
 input:checked::before {
 	transform: translateX(16px);
-	background: #15171b;
+	background: #393939;
 }
 input[type="range"] {
 	cursor: pointer;
@@ -80,11 +80,11 @@ body > br {
 }
 summary {
 	cursor: pointer;
-	color: #eef1f5;
+	color: #f3f3f3;
 	font-size: 14px !important;
 }
 details {
-	border-top: 1px solid #343941;
+	border-top: 1px solid #202020;
 	padding: 12px 0;
 }
 code {

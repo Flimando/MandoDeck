@@ -25,7 +25,7 @@
 		background: var(--panel);
 		color: var(--ink);
 		border: 1px solid var(--edge);
-		border-radius: 16px;
+		border-radius: 9px;
 		max-width: calc(100vw - 40px);
 		max-height: calc(100vh - 40px);
 		box-shadow: 0 20px 64px #0006;
@@ -35,10 +35,11 @@
 		flex-direction: column;
 	}
 	dialog::backdrop {
-		background: #07090cb8;
+		background: #0008;
 	}
 	header {
 		padding: 12px 20px;
+		background: #323232;
 		border-bottom: 1px solid var(--line);
 	}
 	header :global(h2) {

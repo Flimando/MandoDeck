@@ -1,6 +1,4 @@
 <script lang="ts">
-	import PuzzlePiece from "phosphor-svelte/lib/PuzzlePiece";
-
 	import X from "phosphor-svelte/lib/X";
 
 	import ArrowClockwise from "phosphor-svelte/lib/ArrowClockwise";
@@ -253,8 +251,13 @@
 	});
 </script>
 
-<button class="control" aria-label={$t("plugin_manager.button")} title={$t("plugin_manager.button")} on:click={() => (showPopup = true)}
-	><PuzzlePiece size={18} /><span>{$t("plugin_manager.button")}</span></button
+<button class="icon-button" aria-label={$t("plugin_manager.button")} title={$t("plugin_manager.button")} on:click={() => (showPopup = true)}
+	><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+		<rect x="1.5" y="1.5" width="6" height="6" rx="1.5" stroke="#61caff" stroke-width="2" />
+		<path d="M12 2h6v6h-6z" fill="#63da9e" transform="rotate(45 15 5)" />
+		<path d="M1 15h7m-3.5-3.5v7" stroke="#e891ff" stroke-width="2.3" stroke-linecap="round" />
+		<circle cx="15" cy="15" r="4" fill="#ffbf52" />
+	</svg></button
 >
 <svelte:window
 	on:keydown={(event) => {

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import Stack from "phosphor-svelte/lib/Stack";
+	import { onDestroy } from "svelte";
+	import { rootId, pageId, pagesFor, pageNumber } from "$lib/pages";
 
 	import X from "phosphor-svelte/lib/X";
 
@@ -14,153 +15,147 @@
 	import Popup from "./Popup.svelte";
 
 	import { t } from "$lib/i18n";
-	import { inspectedInstance } from "$lib/propertyInspector";
+	import { inspectedInstance, inspectedParentAction, openContextMenu } from "$lib/propertyInspector";
 
 	import { invoke } from "@tauri-apps/api/core";
 	import { listen } from "@tauri-apps/api/event";
-	import { message } from "@tauri-apps/plugin-dialog";
-
-	let folders: { [name: string]: string[] } = {};
-	let value: string;
-	async function getProfiles(device: DeviceInfo) {
-		let profiles: string[] = await invoke("get_profiles", { device: device.id });
-		folders = {};
-		for (const id of profiles) {
-			let folder = id.includes("/") ? id.split("/")[0] : "";
-			if (folders[folder]) folders[folder].push(id);
-			else folders[folder] = [id];
-		}
-		profile = await invoke("get_selected_profile", { device: device.id });
-		value = profile.id;
-		oldValue = value;
-	}
+	import { ask, message } from "@tauri-apps/plugin-dialog";
 
 	export let device: DeviceInfo;
-	getProfiles(device);
-
 	export let profile: Profile;
+	export let pages: string[] = [];
+	let ids: string[] = [];
+	let loaded = false;
 	let switchSeq = 0;
-	export async function setProfile(id: string) {
-		if (!device || !id) return;
-		if (value != id) {
-			value = id;
-			return;
+	let showPopup = false;
+	let nameInput: HTMLInputElement;
+	let renamingProfile: string | null = null;
+	let renameInput: HTMLInputElement;
+	let newId = "";
+	$: if (renameInput) renameInput.focus();
+
+	$: value = rootId(profile?.id ?? "");
+	$: pages = loaded && value ? pagesFor(ids, value) : [];
+	$: roots = ids.filter((id) => id === rootId(id));
+	$: folders = groupProfiles(roots);
+	function groupProfiles(roots: string[]) {
+		const groups: Record<string, string[]> = Object.create(null);
+		for (const id of roots) {
+			const folder = id.includes("/") ? id.split("/")[0] : "";
+			(groups[folder] ??= []).push(id);
 		}
+		return groups;
+	}
+	async function refresh() {
+		const profiles = await invoke<string[]>("get_profiles", { device: device.id });
+		ids = [...new Set(profiles)];
+		loaded = true;
+	}
+	refresh();
+
+	export function openManager() {
+		showPopup = true;
+	}
+	export async function setProfile(id: string) {
+		if (!id || id === profile?.id) return;
 		const seq = ++switchSeq;
-		await invoke("set_selected_profile", { device: device.id, id });
-		const selected: Profile = await invoke("get_selected_profile", { device: device.id });
-		if (seq != switchSeq) return;
-		profile = selected;
-
-		let folder = id.includes("/") ? id.split("/")[0] : "";
-		if (folders[folder]) {
-			if (!folders[folder].includes(id)) folders[folder].push(id);
-		} else folders[folder] = [id];
-		folders = folders;
-
-		$inspectedInstance = null;
+		try {
+			await invoke("set_selected_profile", { device: device.id, id });
+			const selected = await invoke<Profile>("get_selected_profile", { device: device.id });
+			if (seq !== switchSeq) return;
+			$inspectedParentAction = null;
+			$inspectedInstance = null;
+			$openContextMenu = null;
+			profile = selected;
+			if (!ids.includes(id)) ids = [...ids, id];
+		} catch (error) {
+			await message(String(error), { title: $t("profile_manager.label") });
+		}
 	}
 
-	listen("rerender_images", async () => {
-		try {
-			profile = await invoke("get_selected_profile", { device: device.id });
-		} catch {}
+	export function addPage() {
+		if (pages.length) return setProfile(pageId(value, pageNumber(pages[pages.length - 1]) + 1));
+	}
+	export async function deletePage(id: string) {
+		if (id === rootId(id) || !pages.includes(id)) return;
+		if (!(await ask($t("pages.confirm", { n: pageNumber(id) }), { title: $t("pages.remove") }))) return;
+		if (!pages.includes(id)) return;
+		if (profile.id === id) await setProfile(pages[pages.indexOf(id) - 1]);
+		if (profile.id !== id) {
+			await invoke("delete_profile", { device: device.id, profile: id });
+			await refresh();
+		}
+	}
+
+	const rerender = listen("rerender_images", async () => {
+		const seq = switchSeq;
+		const selected = await invoke<Profile>("get_selected_profile", { device: device.id });
+		if (seq === switchSeq) profile = selected;
+	});
+	onDestroy(() => {
+		switchSeq++;
+		rerender.then((off) => off());
 	});
 
 	async function deleteProfile(id: string) {
+		if (id === value || !(await ask($t("pages.deleteProfile", { id }), { title: $t("profile_manager.delete") }))) return;
+		if (id === value) return;
+		for (const item of pagesFor(ids, id).reverse()) {
+			await invoke("delete_profile", { device: device.id, profile: item });
+		}
 		for (const devices of Object.values(applicationProfiles)) {
-			if (devices[device.id] == id) {
-				delete devices[device.id];
-				applicationProfiles = applicationProfiles;
-			}
-		}
-		await invoke("delete_profile", { device: device.id, profile: id });
-		let folder = id.includes("/") ? id.split("/")[0] : "";
-		folders[folder].splice(folders[folder].indexOf(id), 1);
-		folders = folders;
-	}
-
-	let renamingProfile: string | null = null;
-	let renameInput: HTMLInputElement;
-	let newId: string = "";
-
-	async function saveRenamedProfile(oldId: string) {
-		if (!renameInput.checkValidity() || !newId) return;
-		if (newId == oldId) {
-			renamingProfile = null;
-			return;
-		}
-
-		// Check if a profile with the new ID already exists
-		const allProfiles = Object.values(folders).flat();
-		if (allProfiles.includes(newId)) {
-			message($t("profile_manager.rename.exists", { id: newId }), { title: $t("profile_manager.rename.failed"), buttons: { ok: $t("dialog.ok") } });
-			return;
-		}
-
-		try {
-			await invoke("rename_profile", { device: device.id, oldId, newId, retain: false });
-		} catch (error: any) {
-			message(error, { title: $t("profile_manager.rename.failed"), buttons: { ok: $t("dialog.ok") } });
-			console.error(error);
-		}
-
-		// Update application profile mappings
-		for (const devices of Object.values(applicationProfiles)) {
-			if (devices[device.id] == oldId) devices[device.id] = newId;
+			if (devices[device.id] === id) delete devices[device.id];
 		}
 		applicationProfiles = applicationProfiles;
+		await refresh();
+	}
 
-		// Update folders structure
-		const oldFolder = oldId.includes("/") ? oldId.split("/")[0] : "";
-		const newFolder = newId.includes("/") ? newId.split("/")[0] : "";
-
-		// Remove from old folder
-		if (folders[oldFolder]) {
-			const index = folders[oldFolder].indexOf(oldId);
-			if (index != -1) {
-				folders[oldFolder].splice(index, 1);
-				if (folders[oldFolder].length == 0 && oldFolder != "") delete folders[oldFolder];
+	function taken(id: string) {
+		return ids.some((item) => rootId(item).toLowerCase() === id.toLowerCase());
+	}
+	async function renameFamily(oldId: string, newId: string, retain: boolean) {
+		if (taken(newId)) {
+			await message($t("profile_manager.rename.exists", { id: newId }), { title: $t("profile_manager.rename.failed") });
+			return;
+		}
+		const moved: [string, string][] = [];
+		try {
+			for (const source of pagesFor(ids, oldId)) {
+				const destination = pageId(newId, pageNumber(source));
+				await invoke("rename_profile", { device: device.id, oldId: source, newId: destination, retain });
+				moved.push([source, destination]);
 			}
+			if (!retain) {
+				for (const devices of Object.values(applicationProfiles)) {
+					if (devices[device.id] === oldId) devices[device.id] = newId;
+				}
+				applicationProfiles = applicationProfiles;
+				renamingProfile = null;
+			}
+		} catch (error) {
+			for (const [source, destination] of moved.reverse()) {
+				if (retain) await invoke("delete_profile", { device: device.id, profile: destination });
+				else await invoke("rename_profile", { device: device.id, oldId: destination, newId: source, retain: false });
+			}
+			await message(String(error), { title: $t("profile_manager.rename.failed") });
+		} finally {
+			await refresh();
 		}
-
-		// Add to new folder
-		if (folders[newFolder]) folders[newFolder].push(newId);
-		else folders[newFolder] = [newId];
-
-		folders = folders;
-		renamingProfile = null;
 	}
-	$: if (renameInput) renameInput.focus();
 
-	async function duplicateProfile(id: string) {
-		let newId = id + $t("profile_manager.duplicate.suffix");
+	function saveRenamedProfile(oldId: string) {
+		if (!renameInput.reportValidity() || !newId.trim()) return;
+		if (newId === oldId) renamingProfile = null;
+		else renameFamily(oldId, newId, false);
+	}
 
-		// Check if a profile with the new ID already exists
-		const allProfiles = Object.values(folders).flat();
+	function duplicateProfile(id: string) {
+		const base = id + $t("profile_manager.duplicate.suffix");
+		let name = base;
 		let counter = 1;
-		while (allProfiles.includes(newId)) {
-			counter++;
-			newId = `${id}${$t("profile_manager.duplicate.suffix")} ${counter}`;
-		}
-
-		await invoke("rename_profile", { device: device.id, oldId: id, newId, retain: true });
-		await getProfiles(device);
+		while (taken(name)) name = base + " " + ++counter;
+		renameFamily(id, name, true);
 	}
-
-	let oldValue: string;
-	$: {
-		if (value == "opendeck_edit_profiles") {
-			if (oldValue) showPopup = true;
-			value = oldValue;
-		} else if (value && value != oldValue && (!profile || profile.id != value)) {
-			setProfile(value);
-			oldValue = value;
-		}
-	}
-
-	let showPopup: boolean = false;
-	let nameInput: HTMLInputElement;
 
 	let showApplicationManager: boolean = false;
 	let applications: string[];
@@ -169,7 +164,10 @@
 		applications = await invoke("get_applications");
 		applicationProfiles = await invoke("get_application_profiles");
 	})();
-	listen("applications", ({ payload }: { payload: string[] }) => (applications = payload));
+	const appListener = listen("applications", ({ payload }: { payload: string[] }) => (applications = payload));
+	onDestroy(() => {
+		appListener.then((off) => off());
+	});
 	let applicationsAddAppName: string = "opendeck_select_application";
 	let applicationsAddProfile: string = "opendeck_select_profile";
 	$: {
@@ -191,8 +189,18 @@
 </script>
 
 <div class="select-profile-wrapper">
-	<Stack size={18} />
-	<select bind:value title={value} aria-label={$t("profile_manager.label")}>
+	<span aria-hidden="true">{value?.split("/").pop() ?? ""}</span>
+	<select
+		{value}
+		on:change={(event) => {
+			const id = event.currentTarget.value;
+			event.currentTarget.value = value;
+			if (id === "opendeck_edit_profiles") openManager();
+			else setProfile(id);
+		}}
+		title={value}
+		aria-label={$t("profile_manager.label")}
+	>
 		{#each Object.entries(folders).sort() as [id, profiles]}
 			{#if id && profiles.length}
 				<optgroup label={id}>
@@ -210,9 +218,6 @@
 	</select>
 </div>
 
-<button class="icon-button" title={$t("profile_manager.edit")} aria-label={$t("profile_manager.edit")} on:click={() => (showPopup = true)}
-	><Pencil size={18} /></button
->
 <svelte:window
 	on:keydown={(event) => {
 		if (event.key == "Escape") {
@@ -225,10 +230,24 @@
 />
 
 <Popup show={showPopup} label="{device.name} {$t('profile_manager.profiles')}">
-	<button class="close-button" on:click={() => (showPopup = false)} aria-label={$t("settings.close")}><X size={18} /></button>
-	<h2 class="text-lg font-medium mb-4">{$t("profile_manager.label")} · {device.name}</h2>
+	<svelte:fragment slot="header">
+		<button class="close-button" on:click={() => (showPopup = false)} aria-label={$t("settings.close")}><X size={18} /></button>
+		<h2>{$t("profile_manager.label")} <span class="ml-2 text-sm text-neutral-400">{device.name}</span></h2>
+	</svelte:fragment>
 
-	<div class="flex gap-2 mb-4">
+	<form
+		class="flex gap-2 mb-4"
+		on:submit|preventDefault={() => {
+			if (!nameInput.value.trim()) return;
+			if (taken(nameInput.value)) {
+				message($t("profile_manager.rename.exists", { id: nameInput.value }), { title: $t("profile_manager.label") });
+				return;
+			}
+			setProfile(nameInput.value);
+			nameInput.value = "";
+			showPopup = false;
+		}}
+	>
 		<input
 			bind:this={nameInput}
 			pattern="[a-zA-Z0-9_ ]+(\/[a-zA-Z0-9_ ]+)?"
@@ -237,23 +256,11 @@
 			aria-label={$t("profile_manager.create.label")}
 		/>
 
-		<button
-			on:click={async () => {
-				if (!nameInput.checkValidity() || !nameInput.value) return;
-				await setProfile(nameInput.value);
-				value = nameInput.value;
-				nameInput.value = "";
-				showPopup = false;
-			}}
-			class="primary"
-		>
-			{$t("profile_manager.create")}
-		</button>
-
-		<button class="control" on:click={() => (showApplicationManager = true)} aria-label={$t("profile_manager.application_profiles")}>
+		<button type="submit" class="primary">{$t("profile_manager.create")}</button>
+		<button type="button" class="control" on:click={() => (showApplicationManager = true)} aria-label={$t("profile_manager.application_profiles")}>
 			<Browsers size={18} />{$t("profile_manager.application_profiles")}
 		</button>
-	</div>
+	</form>
 
 	<div class="profiles">
 		{#each Object.entries(folders).sort() as [id, profiles]}
@@ -261,10 +268,12 @@
 				<h4 class="py-2 font-medium text-neutral-400">{id}</h4>
 			{/if}
 			{#each profiles.sort() as profile}
+				{@const count = pagesFor(ids, profile).length}
 				<div class="profile" class:chosen={profile == value} class:ml-6={id} class:pl-2={id}>
 					<input
 						type="radio"
-						bind:group={value}
+						checked={profile === value}
+						on:change={() => setProfile(profile)}
 						value={profile}
 						disabled={renamingProfile == profile}
 						id={`profile-${encodeURIComponent(profile)}`}
@@ -287,6 +296,7 @@
 						</button>
 					{:else}
 						<label class="grow text-neutral-400" for={`profile-${encodeURIComponent(profile)}`}>{id ? profile.split("/")[1] : profile}</label>
+						<small class="text-neutral-500" title={$t("pages.title")}>{count} {$t(count === 1 ? "pages.single" : "pages.title")}</small>
 						<button
 							class="icon-button"
 							on:click={() => duplicateProfile(profile)}
@@ -295,7 +305,9 @@
 						>
 							<Copy size="18" class="text-neutral-400" />
 						</button>
-						{#if profile != value}
+						{#if profile === value}
+							<div class="w-[72px]"></div>
+						{:else}
 							<button
 								class="icon-button"
 								on:click={() => (renamingProfile = newId = profile)}

@@ -1,4 +1,20 @@
 {
+	"ui.keys": "Knappar",
+	"ui.dials": "Vred",
+	"ui.collapse": "Fäll ihop alla",
+	"ui.expand": "Visa alla",
+	"pages.title": "Sidor",
+	"pages.page": "Sida {{n}}",
+	"pages.add": "Lägg till sida",
+	"pages.remove": "Ta bort sida",
+	"pages.confirm": "Ta bort sida {{n}} och dess åtgärder?",
+	"pages.deleteProfile": "Ta bort profilen ”{{id}}” och alla dess sidor?",
+	"pages.previous": "Föregående sida",
+	"pages.next": "Nästa sida",
+	"pages.jump": "Gå till sida",
+	"pages.target": "Målsida",
+	"pages.missing": "Sidan saknas",
+	"pages.addHint": "Lägg till en sida med +.",
 	"ui.actions": "Åtgärder",
 	"ui.empty": "Inga träffar",
 	"ui.general": "Allmänt",
@@ -165,5 +181,6 @@
 	"settings.sleep_when_computer_locked": "Gå i viloläge när datorn är låst:",
 	"settings.sleep_when_computer_locked.tooltip": "Om detta alternativ är aktiverat går enheter in i viloläge när datorn låses, och alla knapptryckningar ignoreras tills den låses upp.",
 	"settings.statistics": "Bidra med statistik:",
-	"settings.updatecheck": "Sök efter uppdateringar:"
+	"settings.updatecheck": "Sök efter uppdateringar:",
+	"pages.single": "Sida"
 }

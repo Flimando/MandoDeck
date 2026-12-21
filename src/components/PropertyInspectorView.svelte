@@ -1,12 +1,16 @@
 <script lang="ts">
+	import ActionIcon from "./ActionIcon.svelte";
+	import Pencil from "phosphor-svelte/lib/Pencil";
+	import { pageKey, pageNumber, destination } from "$lib/pages";
+	import { onDestroy } from "svelte";
 	import X from "phosphor-svelte/lib/X";
 
 	import type { ActionInstance } from "$lib/ActionInstance";
 	import type { DeviceInfo } from "$lib/DeviceInfo";
 	import type { Profile } from "$lib/Profile";
 
-	import { localisations } from "$lib/settings";
 	import { t } from "$lib/i18n";
+	import { actionLabel } from "$lib/actionLabel";
 	import { getWebserverUrl, getWebSocketPort } from "$lib/ports";
 	import { inspectedInstance, inspectedParentAction } from "$lib/propertyInspector";
 
@@ -20,6 +24,8 @@
 
 	export let device: DeviceInfo;
 	export let profile: Profile;
+	export let pages: string[];
+	export let edit: (controller: string, position: number) => void;
 
 	async function iframeOnLoad(event: Event, instance: ActionInstance) {
 		const iframe = iframes[instance.context] ?? event.target;
@@ -88,7 +94,7 @@
 		}
 	};
 
-	window.addEventListener("message", ({ data }) => {
+	function handleMessage({ data }: MessageEvent) {
 		if (data.event == "windowOpened") {
 			const iframe = iframes[data.payload];
 			iframe.style.position = "absolute";
@@ -162,7 +168,9 @@
 					iframes[data.payload.context]?.contentWindow?.postMessage({ event: "fetchError", payload: { id: data.payload.id, error } }, getWebserverUrl());
 				});
 		}
-	});
+	}
+	window.addEventListener("message", handleMessage);
+	onDestroy(() => window.removeEventListener("message", handleMessage));
 
 	const nonNull = <T,>(o: T | null): o is T => o != null;
 	$: instances = profile.keys
@@ -171,7 +179,7 @@
 		.concat(profile.sliders.filter(nonNull))
 		.concat(profile.infobars.filter(nonNull));
 
-	listen("plugin_reloaded", ({ payload }: { payload: string }) => {
+	const reloadListener = listen("plugin_reloaded", ({ payload }: { payload: string }) => {
 		for (const instance of instances) {
 			if (instance.action.plugin == payload && iframes[instance.context]) {
 				iframes[instance.context].src += "";
@@ -181,6 +189,12 @@
 			}
 		}
 	});
+	onDestroy(() => {
+		reloadListener.then((off) => off());
+	});
+	$: if (iframePopupsOpen.length && !instances.some((instance) => iframePopupsOpen.includes(instance.context))) {
+		for (const context of iframePopupsOpen) closePopup(context);
+	}
 	$: current = instances.find((i) => i.context === $inspectedInstance);
 	function selectedPosition(selection: typeof $inspectedInstance, deviceId: string, instance?: ActionInstance) {
 		if (typeof selection === "string") {
@@ -188,7 +202,7 @@
 			const [, , controller, index] = selection.split(".");
 			return { controller, position: Number(index) };
 		}
-		if (selection?.device === deviceId) return selection;
+		if (selection?.device === deviceId && selection.profile === profile.id) return selection;
 	}
 	function controlLabel(selection: ReturnType<typeof selectedPosition>, device: DeviceInfo, translate: typeof $t) {
 		if (!selection) return "";
@@ -200,8 +214,19 @@
 		const row = String.fromCharCode(65 + Math.floor(position / device.columns));
 		return translate("device_view.key") + " " + row + ((position % device.columns) + 1);
 	}
-	$: location = controlLabel($inspectedParentAction ?? selectedPosition($inspectedInstance, device.id, current), device, $t);
-	const modifier = navigator.userAgent.toLowerCase().includes("mac") ? "⌘" : "Ctrl";
+	$: position = $inspectedParentAction ?? selectedPosition($inspectedInstance, device.id, current);
+	$: location = controlLabel(position, device, $t);
+	$: key = current && pageKey(current.action.uuid);
+	$: target = current && key ? destination(pages, profile.id, current) : undefined;
+	async function choosePage(instance: ActionInstance, id: string) {
+		const number = String(pageNumber(id));
+		const index = profile.keys.indexOf(instance);
+		if (index < 0 || !pages.includes(id)) return;
+		const state = { ...instance.states[0], name: number };
+		if (state.text === instance.states[0].name) state.text = number;
+		await invoke("set_state", { context: instance.context, index: 0, state });
+		if (profile.keys[index] === instance) profile.keys[index] = { ...instance, states: [state] };
+	}
 </script>
 
 <svelte:window
@@ -212,12 +237,6 @@
 	}}
 />
 
-<div class="inspector-header">
-	<strong>{location || $t("property_inspector.title")}</strong>
-	{#if current}<span>{$localisations?.[current.action.plugin]?.[current.action.uuid]?.Name ?? current.action.name}</span>{/if}
-	{#if !current?.action.property_inspector && !$inspectedParentAction}<span class="hint">{$t(!location ? "ui.select" : current ? "ui.none" : "ui.drop")}</span
-		>{/if}
-</div>
 <div class="inspector" bind:this={iframeContainer}>
 	<button
 		bind:this={iframeClosePopup}
@@ -227,15 +246,48 @@
 	>
 		<X size={18} />
 	</button>
-	{#if !current?.action.property_inspector && !iframePopupsOpen.length}
-		<div class="empty">
-			{#if $inspectedParentAction}<span>{$t("parent_action_view.drag_copy")}</span>{:else if current || !location}
-				<span><kbd>F2</kbd>{$t("key.edit")}</span>
-				<span><kbd>{modifier} + C</kbd>{$t("key.copy")}</span>
-				<span><kbd>Del</kbd>{$t("key.delete")}</span>
-			{:else}
-				<span><kbd>{modifier} + V</kbd>{$t("key.paste")}</span>
+	{#if current && !iframePopupsOpen.length}
+		<div class="inspector-header">
+			<ActionIcon action={current.action} />
+			<strong>{$actionLabel(current.action)}</strong>
+			<span>{location}</span>
+			{#if position && !$inspectedParentAction}
+				<button
+					class="icon-button"
+					title={$t("key.edit") + " (F2)"}
+					aria-label={$t("key.edit")}
+					on:click={() => position && edit(position.controller, position.position)}><Pencil size={18} /></button
+				>
 			{/if}
+		</div>
+	{/if}
+	{#if key && current && !iframePopupsOpen.length}
+		<div class="page-target">
+			<label for="page-target">{$t("pages.target")}</label>
+			{#if key === "jump"}
+				<select id="page-target" value={target ?? ""} on:change={(event) => current && choosePage(current, event.currentTarget.value)}>
+					{#if !target}<option disabled value="">{$t("pages.missing")}</option>{/if}
+					{#each pages as id}
+						<option value={id}>{$t("pages.page", { n: pageNumber(id) })}</option>
+					{/each}
+				</select>
+			{:else}
+				<output id="page-target">{target && pages.length > 1 ? $t("pages.page", { n: pageNumber(target) }) : $t("pages.addHint")}</output>
+			{/if}
+		</div>
+	{:else if !current?.action.property_inspector && !iframePopupsOpen.length}
+		<div class="empty">
+			{#if current?.children && position}
+				<button
+					class="control"
+					on:click={() => {
+						if (position) $inspectedParentAction = { device: device.id, profile: profile.id, controller: position.controller, position: position.position };
+					}}>{$t("ui.actions")} ({current.children.length})</button
+				>
+			{:else if current}{$t("ui.none")}
+			{:else if $inspectedParentAction}{$t("parent_action_view.drag_copy")}
+			{:else if location}<strong>{location}</strong> {$t("ui.drop")}
+			{:else}{$t("ui.select")}{/if}
 		</div>
 	{/if}
 	{#each instances as instance (instance.context)}
@@ -254,63 +306,57 @@
 </div>
 
 <style>
-	.inspector-header {
-		display: flex;
-		align-items: center;
-		gap: 16px;
-		padding: 12px 20px;
-		min-height: 44px;
-		background: var(--panel);
-		border-top: 1px solid var(--line);
-		white-space: nowrap;
-		overflow: hidden;
-	}
-	.inspector-header span {
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	strong {
-		color: var(--signal);
-		font-weight: 500;
-		flex: none;
-	}
-	.hint {
-		color: var(--secondary);
-		font-size: 13px;
-		margin-left: auto;
-	}
 	.inspector {
+		display: flex;
+		flex-direction: column;
+		flex: none;
+		height: clamp(172px, 30vh, 384px);
 		background: var(--panel);
-		height: clamp(200px, 33vh, 384px);
+		border-top: 2px solid var(--line);
 		overflow: auto;
 		top: 0;
 		left: 0;
 	}
+	iframe {
+		flex: 1;
+		min-height: 0;
+	}
+	.inspector-header {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 8px 24px;
+		min-height: 50px;
+	}
+	strong {
+		font-weight: 600;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.inspector-header span {
+		color: var(--muted);
+		margin-left: auto;
+		flex: none;
+	}
 	.empty {
-		height: 100%;
+		flex: 1;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		flex-wrap: wrap;
-		gap: 16px;
+		gap: 12px;
 		color: var(--secondary);
-		font-size: 13px;
 		padding: 16px;
+		text-align: center;
 	}
-	.empty span {
+	.page-target {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 16px;
+		margin: 8px 24px;
+		color: var(--secondary);
 	}
-	kbd {
-		background: var(--raised);
-		border: 1px solid var(--edge);
-		border-bottom-width: 2px;
-		border-radius: 5px;
-		color: var(--ink);
-		font:
-			500 12px/20px "Deck UI",
-			sans-serif;
-		padding: 0 6px;
+	.page-target select {
+		min-width: 180px;
 	}
 </style>

@@ -65,9 +65,7 @@
 	}
 </script>
 
-<button class="control" title={$t("settings.button")} aria-label={$t("settings.button")} on:click={() => (showPopup = true)}
-	><Gear size={18} /><span>{$t("settings.button")}</span></button
->
+<button class="icon-button" title={$t("settings.button")} aria-label={$t("settings.button")} on:click={() => (showPopup = true)}><Gear size={23} /></button>
 
 <svelte:window
 	on:keydown={(event) => {
@@ -254,7 +252,8 @@
 
 <style>
 	.preferences {
-		height: min(528px, calc(100vh - 148px));
+		margin: -20px;
+		height: min(488px, calc(100vh - 104px));
 		display: grid;
 		grid-template-columns: clamp(164px, 22vw, 200px) minmax(0, 1fr);
 	}
@@ -264,7 +263,8 @@
 		min-width: 0;
 	}
 	.sections {
-		padding: 4px 12px 4px 4px;
+		padding: 12px;
+		background: var(--sidebar);
 		border-right: 1px solid var(--line);
 	}
 	.sections button {
@@ -284,18 +284,19 @@
 		background: var(--raised);
 	}
 	.sections button[aria-current] {
-		background: var(--selected);
-		color: var(--signal);
+		background: var(--raised);
+		box-shadow: inset 3px 0 var(--focus);
+		color: white;
 	}
 	.sections :global(svg) {
 		flex: none;
 	}
 	section {
-		padding: 4px 12px 4px 24px;
+		padding: 16px 28px;
 	}
 	h3 {
 		font-size: 18px;
-		font-weight: 500;
+		font-weight: 600;
 		margin: 8px 0 12px;
 	}
 	.setting {
@@ -303,7 +304,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 16px;
-		padding: 16px 0;
+		padding: 14px 0;
 		border-bottom: 1px solid var(--line);
 	}
 	label {
