@@ -135,19 +135,44 @@ jobs:
     permissions:
       contents: read
     timeout-minutes: 75
+    env:
+      CARGO_HOME: /home/builder/.cargo
+      DENO_DIR: /home/builder/.cache/deno
     steps:
       - name: Initialise Arch build environment
+        id: arch
         run: |
           pacman -Syu --noconfirm --needed git ca-certificates
+          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           submodules: recursive
+      - name: Cache Arch package downloads
+        uses: actions/cache@v4
+        with:
+          path: /var/cache/pacman/pkg
+          key: arch-pacman-x64-v1-${{ steps.arch.outputs.week }}-${{ hashFiles('packaging/arch/PKGBUILD') }}
       - name: Native dependencies and non-root builder
+        id: deps
         run: |
           pacman -S --noconfirm --needed deno rust librsvg cairo dbus fontconfig gdk-pixbuf2 glib2 glibc gtk3 hicolor-icon-theme libappindicator libgcc libsoup3 libxcb libxkbcommon libxkbcommon-x11 openssl systemd-libs webkit2gtk-4.1 libei wayland xdg-utils hidapi
           useradd --create-home builder
-          chown -R builder:builder "$GITHUB_WORKSPACE"
+          echo "toolchain=$(pacman -Q rust gcc glibc deno | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Cache Arch Cargo and Deno dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.CARGO_HOME }}/registry
+            ${{ env.CARGO_HOME }}/git
+            ${{ env.DENO_DIR }}
+            src-tauri/target/release
+            plugins/com.amansprojects.starterpack.sdPlugin/target
+          key: arch-build-x64-v1-${{ steps.deps.outputs.toolchain }}-${{ hashFiles('src-tauri/Cargo.lock', 'plugins/*/Cargo.lock', 'deno.lock', 'packaging/arch/PKGBUILD') }}
+          restore-keys: |
+            arch-build-x64-v1-${{ steps.deps.outputs.toolchain }}-
+      - name: Grant builder access to restored files
+        run: chown -R builder:builder "$GITHUB_WORKSPACE" /home/builder
       - name: Build native pacman package
         working-directory: packaging/arch
         shell: bash
