@@ -17,7 +17,7 @@
 	import PropertyInspectorView from "../components/PropertyInspectorView.svelte";
 	import SettingsView from "../components/SettingsView.svelte";
 	import Plus from "phosphor-svelte/lib/Plus";
-	import Stack from "phosphor-svelte/lib/Stack";
+	import ProfileSettings from "../components/ProfileSettings.svelte";
 
 	let devices: { [id: string]: DeviceInfo } = {};
 	let selectedDevice: string;
@@ -27,6 +27,7 @@
 	$: document.documentElement.lang = $locale.replace("_", "-");
 
 	let pages: string[] = [];
+	let ids: string[] = [];
 	let views: Record<string, DeviceView> = {};
 	let parent: ParentActionView;
 	$: device = devices[selectedDevice];
@@ -66,22 +67,28 @@
 				<DeviceSelector bind:devices bind:value={selectedDevice} bind:selectedProfiles bind:this={$deviceSelector} />
 				{#key selectedDevice}
 					{#if selectedDevice && devices[selectedDevice]}
-						<ProfileManager bind:pages bind:device={devices[selectedDevice]} bind:profile={selectedProfiles[selectedDevice]} bind:this={$profileManager} />
+						<ProfileManager
+							bind:ids
+							bind:pages
+							bind:device={devices[selectedDevice]}
+							bind:profile={selectedProfiles[selectedDevice]}
+							bind:this={$profileManager}
+						/>
 					{/if}
 				{/key}
 			</div>
 
 			<div class="tools">
-				{#if device}
-					<button
-						class="icon-button"
-						title={$t("profile_manager.label")}
-						aria-label={$t("profile_manager.label")}
-						on:click={() => $profileManager?.openManager()}><Stack size={22} /></button
-					>
-				{/if}
 				<PluginManager />
-				<SettingsView />
+				<SettingsView>
+					{#if device && profile && $profileManager}
+						{#key device.id}
+							<ProfileSettings {device} {ids} {profile} manager={$profileManager} />
+						{/key}
+					{:else}
+						<p class="text-neutral-400">{$t("no_devices_detected.title")}</p>
+					{/if}
+				</SettingsView>
 			</div>
 		</nav>
 

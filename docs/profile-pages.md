@@ -1,8 +1,16 @@
 # Profiles and pages
 
-Choose a device and profile at the top left. The stack icon opens the profile manager. Only profiles appear there and in application mappings. Each profile shows its page count.
+Use the dropdown below the device name to switch profiles. Use the numbered buttons below the deck to switch pages. Pages stay out of the profile dropdown and application assignments.
 
 ![Editor with a key set to go to page 3](screens/pages-jump.png)
+
+## Managing profiles
+
+Open **Settings → Profiles** to create, duplicate, rename or delete profiles for the selected device. Each row shows the page count. Click a profile name to activate it. To rename or delete the active profile, switch to another one first.
+
+Expand **Application profiles** to assign profiles to apps or choose a default for other apps. Changes are saved automatically.
+
+[Profiles](screens/pages-profile.png) · [Application profiles](screens/pages-apps.png)
 
 ## Using pages
 
@@ -12,7 +20,7 @@ Choose a device and profile at the top left. The stack icon opens the profile ma
 - Right-click an additional page number or focus it and press Delete to remove it after confirmation. Other pages keep their numbers. If you delete a destination, choose another in the inspector. A jump to a missing page does nothing.
 - Duplicate or rename a profile to copy or rename all its pages. Deleting a profile deletes its pages after confirmation.
 
-[Profile manager](screens/pages-profile.png) · [Stream Deck +](screens/pages-plus.png) · [Neo](screens/pages-neo.png) · [XL at 800 × 600](screens/pages-small.png) · [Multi Action](screens/pages-multi.png) · [Settings](screens/pages-settings.png)
+[Stream Deck +](screens/pages-plus.png) · [Neo](screens/pages-neo.png) · [XL at 800 × 600](screens/pages-small.png) · [Multi Action](screens/pages-multi.png) · [Settings](screens/pages-settings.png)
 
 ## Storage and compatibility
 

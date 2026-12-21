@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 import type { ActionInstance } from "../src/lib/ActionInstance.ts";
-import { destination, pageAction, pageId, pageKey, pageNumber, pagesFor, rootId, type PageKey } from "../src/lib/pages.ts";
+import { destination, pageAction, pageId, pageKey, pageNumber, pagesFor, profileFolders, rootId, type PageKey } from "../src/lib/pages.ts";
 
 const root = "Studio/Streaming";
 const second = pageId(root, 2);
@@ -22,6 +22,13 @@ Deno.test("Page 1 keeps the original profile name and folder", () => {
 		ids.filter((id) => id === rootId(id)),
 		["Desktop", root],
 	);
+});
+
+Deno.test("Quick switch, profile settings and application assignments share a page-free list", () => {
+	const groups = new Map(profileFolders([...ids, "Desktop 10", "Desktop 2"]));
+	equal([...groups.keys()], ["", "Studio"]);
+	equal(groups.get(""), ["Desktop", "Desktop 2", "Desktop 10"]);
+	equal(groups.get("Studio"), [root]);
 });
 
 Deno.test("Pages stay in their own profile and sort numerically even with missing numbers and backup files", () => {

@@ -130,7 +130,6 @@
 	"profile_manager.delete": "삭제",
 	"profile_manager.duplicate": "복제",
 	"profile_manager.duplicate.suffix": " 복사본",
-	"profile_manager.edit": "편집...",
 	"profile_manager.label": "프로필",
 	"profile_manager.profiles": "프로필",
 	"profile_manager.remove_application": "애플리케이션 제거",
@@ -182,5 +181,8 @@
 	"settings.sleep_when_computer_locked.tooltip": "이 옵션을 켜면 컴퓨터가 잠길 때 장치가 절전 모드로 전환되고, 잠금이 풀릴 때까지 모든 키 입력이 무시됩니다.",
 	"settings.statistics": "통계 제공:",
 	"settings.updatecheck": "업데이트 확인:",
-	"pages.single": "페이지"
+	"pages.single": "페이지",
+	"ui.profiles": "프로필",
+	"profile_manager.new": "새 프로필",
+	"profile_manager.cancel": "취소"
 }

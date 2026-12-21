@@ -130,7 +130,6 @@
 	"profile_manager.delete": "Apagar",
 	"profile_manager.duplicate": "Duplicar",
 	"profile_manager.duplicate.suffix": " Cópia",
-	"profile_manager.edit": "Editar...",
 	"profile_manager.label": "Perfil",
 	"profile_manager.profiles": "perfis",
 	"profile_manager.remove_application": "Remover aplicativo",
@@ -182,5 +181,8 @@
 	"settings.sleep_when_computer_locked.tooltip": "Se esta opção estiver ativada, os dispositivos entrarão em modo de suspensão quando o computador for bloqueado, e todos os pressionamentos de teclas serão suprimidos até ele ser desbloqueado.",
 	"settings.statistics": "Contribuir com estatísticas:",
 	"settings.updatecheck": "Verificar atualizações:",
-	"pages.single": "Página"
+	"pages.single": "Página",
+	"ui.profiles": "Perfis",
+	"profile_manager.new": "Novo perfil",
+	"profile_manager.cancel": "Cancelar"
 }

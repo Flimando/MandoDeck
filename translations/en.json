@@ -121,8 +121,8 @@
 	"plugin_manager.warning": "If you are experiencing issues with a plugin, please reach out on one of the {{PRODUCT_NAME}} support channels before attempting to contact the plugin developer.",
 	"profile_manager.application_profiles": "Application profiles",
 	"profile_manager.application_profiles.aria": "{{name}} profile",
-	"profile_manager.application_profiles.hint.1": "If your application isn't listed, try switching to it and back again.",
-	"profile_manager.application_profiles.hint.2": "The 'default profile' will activate when the focussed application has no profile associated with it.",
+	"profile_manager.application_profiles.hint.1": "Missing an app? Switch to it and back again.",
+	"profile_manager.application_profiles.hint.2": "Apps without an assignment use the default profile.",
 	"profile_manager.create": "Create",
 	"profile_manager.create.label": "Profile name",
 	"profile_manager.create.placeholder": "Profile name or \"folder/name\"",
@@ -130,7 +130,6 @@
 	"profile_manager.delete": "Delete",
 	"profile_manager.duplicate": "Duplicate",
 	"profile_manager.duplicate.suffix": " Copy",
-	"profile_manager.edit": "Edit...",
 	"profile_manager.label": "Profile",
 	"profile_manager.profiles": "profiles",
 	"profile_manager.remove_application": "Remove application",
@@ -182,5 +181,8 @@
 	"settings.sleep_when_computer_locked.tooltip": "If this option is enabled, devices will enter sleep mode when the computer locks and all key presses will be suppressed until it is unlocked.",
 	"settings.statistics": "Contribute statistics:",
 	"settings.updatecheck": "Check for updates:",
-	"pages.single": "Page"
+	"pages.single": "Page",
+	"ui.profiles": "Profiles",
+	"profile_manager.new": "New profile",
+	"profile_manager.cancel": "Cancel"
 }

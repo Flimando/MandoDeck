@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Stack from "phosphor-svelte/lib/Stack";
 	import X from "phosphor-svelte/lib/X";
 
 	import ClockClockwise from "phosphor-svelte/lib/ClockClockwise";
@@ -25,6 +26,7 @@
 	const sections = [
 		{ id: "general", icon: SlidersHorizontal },
 		{ id: "devices", icon: SquaresFour },
+		{ id: "profiles", icon: Stack },
 		{ id: "compatibility", icon: Plugs },
 		{ id: "files", icon: HardDrive },
 		{ id: "about", icon: Info },
@@ -69,7 +71,7 @@
 
 <svelte:window
 	on:keydown={(event) => {
-		if (event.key == "Escape") showPopup = false;
+		if (event.key === "Escape" && !event.defaultPrevented) showPopup = false;
 	}}
 />
 
@@ -90,7 +92,9 @@
 		{#key section}
 			<section>
 				<h3>{$t("ui." + section.id)}{section.id === "about" ? " " + PRODUCT_NAME : ""}</h3>
-				{#if section.id === "general" && $settings}
+				{#if section.id === "profiles"}
+					<slot />
+				{:else if section.id === "general" && $settings}
 					<div class="setting">
 						<label for="settings-language"
 							>{$t("settings.language").replace(/:$/, "")}<small>

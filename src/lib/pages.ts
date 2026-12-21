@@ -7,6 +7,16 @@ const suffix = /~md-page-([2-9]|[1-9]\d+)$/;
 export function rootId(id: string) {
 	return id.replace(suffix, "");
 }
+// Only top-level profiles belong in the picker, settings and application mappings.
+export function profileFolders(ids: string[]) {
+	const groups = new Map<string, string[]>();
+	for (const id of ids.filter((id) => id === rootId(id)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
+		const folder = id.includes("/") ? id.split("/")[0] : "";
+		if (!groups.has(folder)) groups.set(folder, []);
+		groups.get(folder)!.push(id);
+	}
+	return [...groups].sort(([a], [b]) => a.localeCompare(b));
+}
 export function pageNumber(id: string) {
 	return Number(id.match(suffix)?.[1] ?? 1);
 }

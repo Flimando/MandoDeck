@@ -130,7 +130,6 @@
 	"profile_manager.delete": "Видалити",
 	"profile_manager.duplicate": "Дублювати",
 	"profile_manager.duplicate.suffix": " Копія",
-	"profile_manager.edit": "Редагувати...",
 	"profile_manager.label": "Профіль",
 	"profile_manager.profiles": "профілі",
 	"profile_manager.remove_application": "Видалити застосунок",
@@ -182,5 +181,8 @@
 	"settings.sleep_when_computer_locked.tooltip": "Якщо цей параметр увімкнено, пристрої переходитимуть у сплячий режим при блокуванні комп'ютера, а всі натискання клавіш пригнічуватимуться до розблокування.",
 	"settings.statistics": "Надсилати статистику:",
 	"settings.updatecheck": "Перевіряти оновлення:",
-	"pages.single": "Сторінка"
+	"pages.single": "Сторінка",
+	"ui.profiles": "Профілі",
+	"profile_manager.new": "Новий профіль",
+	"profile_manager.cancel": "Скасувати"
 }
