@@ -60,7 +60,8 @@ async fn send_to_plugin(plugin: &str, data: &impl Serialize) -> Result<(), anyho
 
 	if let Some(socket) = sockets.get_mut(plugin) {
 		socket.send(message).await?;
-	} else {
+	} else if plugin != "opendeck" {
+		// Built-in actions (including page keys) have no plugin process to drain a queue.
 		let mut queues = super::PLUGIN_QUEUES.write().await;
 		if queues.contains_key(plugin) {
 			queues.get_mut(plugin).unwrap().push(message);
