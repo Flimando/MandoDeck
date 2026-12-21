@@ -53,21 +53,24 @@ pub fn open_log_directory() -> Result<(), Error> {
 	Ok(())
 }
 
+#[derive(serde::Serialize)]
+pub struct BuildInfo {
+	version: &'static str,
+	commit: Option<&'static str>,
+	target: &'static str,
+	os: &'static str,
+	dependencies: Vec<&'static str>,
+}
+
 #[command]
-pub fn get_build_info() -> String {
-	format!(
-		r#"
-		<details>
-			<summary> {} v{} ({}) on {} </summary>
-			{}
-		</details>
-		"#,
-		PRODUCT_NAME,
-		built_info::PKG_VERSION,
-		built_info::GIT_COMMIT_HASH_SHORT.unwrap_or("commit hash unknown"),
-		built_info::TARGET,
-		built_info::DIRECT_DEPENDENCIES_STR
-	)
+pub fn get_build_info() -> BuildInfo {
+	BuildInfo {
+		version: built_info::PKG_VERSION,
+		commit: built_info::GIT_COMMIT_HASH_SHORT,
+		target: built_info::TARGET,
+		os: std::env::consts::OS,
+		dependencies: built_info::DIRECT_DEPENDENCIES_STR.split(", ").filter(|s| !s.is_empty()).collect(),
+	}
 }
 
 fn add_dir_to_zip<W: Write + std::io::Seek>(zip: &mut ZipWriter<W>, base_dir: &Path, current_dir: &Path, options: FileOptions<()>, skip_paths: &[PathBuf]) -> std::io::Result<()> {

@@ -201,5 +201,14 @@
 	"switch_profile.load_failed": "Profile konnten nicht geladen werden.",
 	"switch_profile.retry": "Erneut versuchen",
 	"switch_profile.empty": "Für dieses Gerät sind keine Profile verfügbar.",
-	"switch_profile.save_failed": "Auswahl konnte nicht gespeichert werden"
+	"switch_profile.save_failed": "Auswahl konnte nicht gespeichert werden",
+	"about.unknown": "Unbekannt",
+	"about.description": "Stream-Controller-Software auf Basis von OpenDeck",
+	"about.build": "Commit",
+	"about.platform": "Plattform",
+	"about.dependencies": "Build-Abhängigkeiten",
+	"about.sponsor": "OpenDeck unterstützen",
+	"plugin_manager.page": "{{start}}–{{end}} von {{total}}",
+	"plugin_manager.previous": "Vorherige Seite",
+	"plugin_manager.next": "Nächste Seite"
 }

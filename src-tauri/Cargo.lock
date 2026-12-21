@@ -3532,7 +3532,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "opendeck"
+name = "mandodeck"
 version = "2.14.3"
 dependencies = [
  "active-win-pos-rs",

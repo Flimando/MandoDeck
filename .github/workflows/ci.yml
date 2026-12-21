@@ -53,6 +53,8 @@ jobs:
       - run: deno install --frozen
       - run: deno task build
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+        env:
+          MANDODECK_TEST_POWERSHELL: "1"
 
   native-packages:
     needs: [frontend, rust-tests]

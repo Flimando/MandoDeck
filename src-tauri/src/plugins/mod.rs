@@ -1,5 +1,6 @@
 pub mod info_param;
 pub mod manifest;
+mod powershell;
 mod webserver;
 
 use crate::APP_HANDLE;
@@ -195,8 +196,9 @@ pub async fn initialise_plugin(path: path::PathBuf, spawner_tx: mpsc::Sender<Spa
 		}
 	}
 
-	if code_path.is_none() && use_wine {
-		code_path = manifest.code_path_windows;
+	if use_wine {
+		// Respect the platform-specific Windows entry point for fallback plugins.
+		code_path = manifest.code_path_windows.or(code_path);
 	}
 
 	if !supported || code_path.is_none() {
@@ -277,6 +279,37 @@ pub async fn initialise_plugin(path: path::PathBuf, spawner_tx: mpsc::Sender<Spa
 					command.creation_flags(0x08000000);
 				}
 				Ok((plugin_uuid, PluginChildType::Node, command))
+			}))
+			.map_err(|e| anyhow!(e.to_string()))?;
+	} else if powershell::is_script(&code_path) {
+		// .ps1 entry points run under a native interpreter, even when a
+		// Stream Deck manifest only advertises Windows. Windows-only modules
+		// and APIs still require Windows; report the actual host platform.
+		let flatpak = is_flatpak();
+		let interpreter = powershell::find_interpreter(flatpak).ok_or_else(|| {
+			anyhow!("PowerShell is required for plugin {plugin_uuid}: install pwsh (PowerShell 7) or Windows PowerShell on Windows")
+		})?;
+		let info = info_param::make_info(plugin_uuid.to_owned(), manifest.version, false).await;
+		let log_file = fs::File::create(log_dir().join("plugins").join(format!("{plugin_uuid}.log")))?;
+		let script = path.join(&code_path);
+
+		spawner_tx
+			.send(Box::new(move || {
+				let mut command = powershell::command(interpreter, flatpak, &script);
+				command
+					.current_dir(path)
+					.args(args)
+					.arg(serde_json::to_string(&info)?)
+					.stdout(Stdio::from(log_file.try_clone()?))
+					.stderr(Stdio::from(log_file));
+				#[cfg(target_os = "linux")]
+				attach_parent_death_signal(&mut command);
+				#[cfg(target_os = "windows")]
+				{
+					use std::os::windows::process::CommandExt;
+					command.creation_flags(0x08000000);
+				}
+				Ok((plugin_uuid, PluginChildType::Native, command))
 			}))
 			.map_err(|e| anyhow!(e.to_string()))?;
 	} else if use_wine {
