@@ -128,6 +128,7 @@
 					</nav>
 				{/if}
 				<PropertyInspectorView
+					{devices}
 					edit={(controller, position) => views[selectedDevice]?.edit(controller, position)}
 					{pages}
 					bind:device={devices[selectedDevice]}

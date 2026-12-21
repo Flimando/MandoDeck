@@ -223,14 +223,12 @@
 			{@const label = name === "opendeck_default" ? $t("profile_manager.default_profile") : name}
 			<div class="mapping">
 				<span>{label}</span>
-				<div class="select-wrapper">
-					<ProfilePicker
-						{folders}
-						value={applicationProfiles[name][device.id]}
-						label={$t("profile_manager.application_profiles.aria", { name: label })}
-						onPick={(id) => run(() => map(name, id))}
-					/>
-				</div>
+				<ProfilePicker
+					{folders}
+					value={applicationProfiles[name][device.id]}
+					label={$t("profile_manager.application_profiles.aria", { name: label })}
+					onPick={(id) => run(() => map(name, id))}
+				/>
 				<button
 					class="icon-button remove"
 					title={$t("profile_manager.remove_application")}
@@ -254,15 +252,13 @@
 					{#each available as name}<option value={name}>{name === "opendeck_default" ? $t("profile_manager.default_profile") : name}</option>{/each}
 				</select>
 			</div>
-			<div class="select-wrapper">
-				<ProfilePicker
-					{folders}
-					value={target}
-					label={$t("profile_manager.select_profile")}
-					placeholder={$t("profile_manager.select_profile.placeholder")}
-					onPick={(id) => (target = id)}
-				/>
-			</div>
+			<ProfilePicker
+				{folders}
+				value={target}
+				label={$t("profile_manager.select_profile")}
+				placeholder={$t("profile_manager.select_profile.placeholder")}
+				onPick={(id) => (target = id)}
+			/>
 			<button
 				class="icon-button"
 				type="submit"

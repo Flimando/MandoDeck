@@ -184,5 +184,15 @@
 	"pages.single": "Page",
 	"ui.profiles": "Profiles",
 	"profile_manager.new": "New profile",
-	"profile_manager.cancel": "Cancel"
+	"profile_manager.cancel": "Cancel",
+	"switch_profile.loading": "Loading profiles…",
+	"switch_profile.unavailable": "unavailable",
+	"switch_profile.press": "Dial press",
+	"switch_profile.anticlockwise": "Turn anticlockwise",
+	"switch_profile.clockwise": "Turn clockwise",
+	"switch_profile.disconnected": "Connect the selected device to choose its profiles.",
+	"switch_profile.load_failed": "Could not load the profiles.",
+	"switch_profile.retry": "Retry",
+	"switch_profile.empty": "No profiles available for this device.",
+	"switch_profile.save_failed": "Could not save the selection"
 }

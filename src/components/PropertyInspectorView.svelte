@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SwitchProfileInspector from "./SwitchProfileInspector.svelte";
+	import { isSwitchProfile } from "$lib/switchProfile";
 	import ActionIcon from "./ActionIcon.svelte";
 	import Pencil from "phosphor-svelte/lib/Pencil";
 	import { pageKey, pageNumber, destination } from "$lib/pages";
@@ -25,6 +27,7 @@
 	let iframePopupsOpen: string[] = [];
 
 	export let device: DeviceInfo;
+	export let devices: Record<string, DeviceInfo>;
 	export let profile: Profile;
 	export let pages: string[];
 	export let edit: (controller: string, position: number) => void;
@@ -219,6 +222,14 @@
 	$: position = $inspectedParentAction ?? selectedPosition($inspectedInstance, device.id, current);
 	$: location = controlLabel(position, device, $t);
 	$: key = current && pageKey(current.action.uuid);
+
+	function updateSwitchSettings(updated: ActionInstance) {
+		const item = instances.find((instance) => instance.context === updated.context);
+		if (item && isSwitchProfile(item)) {
+			item.settings = updated.settings;
+			profile = profile;
+		}
+	}
 	$: target = current && key ? destination(pages, profile.id, current) : undefined;
 	async function choosePage(instance: ActionInstance, id: string) {
 		const index = profile.keys.indexOf(instance);
@@ -287,6 +298,10 @@
 				<output id="page-target">{target && pages.length > 1 ? $t("pages.page", { n: pageNumber(target) }) : $t("pages.addHint")}</output>
 			{/if}
 		</div>
+	{:else if current && isSwitchProfile(current) && !iframePopupsOpen.length}
+		{#key current.context}
+			<SwitchProfileInspector instance={current} {device} {devices} onSaved={updateSwitchSettings} />
+		{/key}
 	{:else if !current?.action.property_inspector && !iframePopupsOpen.length}
 		<div class="empty">
 			{#if current?.children && position}
@@ -303,7 +318,7 @@
 		</div>
 	{/if}
 	{#each instances as instance (instance.context)}
-		{#if instance.action.property_inspector}
+		{#if instance.action.property_inspector && !isSwitchProfile(instance)}
 			<iframe
 				title={$t("property_inspector.title")}
 				class="w-full h-full hidden"

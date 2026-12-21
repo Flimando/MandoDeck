@@ -191,5 +191,15 @@
 	"actions.toggleaction": "Umschaltaktion",
 	"ui.profiles": "Profile",
 	"profile_manager.new": "Neues Profil",
-	"profile_manager.cancel": "Abbrechen"
+	"profile_manager.cancel": "Abbrechen",
+	"switch_profile.loading": "Profile werden geladen…",
+	"switch_profile.unavailable": "nicht verfügbar",
+	"switch_profile.press": "Regler drücken",
+	"switch_profile.anticlockwise": "Nach links drehen",
+	"switch_profile.clockwise": "Nach rechts drehen",
+	"switch_profile.disconnected": "Verbinde das ausgewählte Gerät, um seine Profile auszuwählen.",
+	"switch_profile.load_failed": "Profile konnten nicht geladen werden.",
+	"switch_profile.retry": "Erneut versuchen",
+	"switch_profile.empty": "Für dieses Gerät sind keine Profile verfügbar.",
+	"switch_profile.save_failed": "Auswahl konnte nicht gespeichert werden"
 }

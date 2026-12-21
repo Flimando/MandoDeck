@@ -1,6 +1,6 @@
 # Profiles and pages
 
-Use the dropdown below the device name to switch profiles. Use the numbered buttons below the deck to switch pages. Pages stay out of the profile dropdown and application assignments.
+Use the dropdown below the device name to switch profiles. It groups folder profiles, marks the active profile and supports arrow keys, Home/End, typeahead, Enter and Escape. Use the numbered buttons below the deck to switch pages. Pages stay out of the profile dropdown and application assignments.
 
 ![Editor with a key set to go to page 3](screens/pages-jump.png)
 
@@ -11,6 +11,12 @@ Open **Settings → Profiles** to create, duplicate, rename or delete profiles f
 Expand **Application profiles** to assign profiles to apps or choose a default for other apps. Changes are saved automatically.
 
 [Profiles](screens/pages-profile.png) · [Application profiles](screens/pages-apps.png)
+
+## Switch Profile action
+
+Assign **Switch Profile** to a key or dial. Choose the destination device and one of its existing main profiles in the inspector. Dials offer independent selections for pressing, anticlockwise rotation and clockwise rotation. Changing devices keeps compatible selections and otherwise uses Default (or the first available profile). A missing or disconnected target is not created by a key press.
+
+[Profile dropdown](screens/profile-picker.png) · [Switch Profile inspector](screens/switch-profile-picker.png)
 
 ## Using pages
 

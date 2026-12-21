@@ -164,17 +164,16 @@ select {
 	text-overflow: ellipsis;
 }
 .select-wrapper,
-.select-device-wrapper,
-.select-profile-wrapper {
+.select-device-wrapper {
 	position: relative;
 	min-width: 0;
 }
-:is(.select-wrapper, .select-device-wrapper, .select-profile-wrapper) select {
+:is(.select-wrapper, .select-device-wrapper) select {
 	appearance: none;
 	padding-right: 32px;
 	width: 100%;
 }
-:is(.select-wrapper, .select-device-wrapper, .select-profile-wrapper)::after {
+:is(.select-wrapper, .select-device-wrapper)::after {
 	content: "";
 	pointer-events: none;
 	position: absolute;
@@ -311,14 +310,13 @@ input[type="range"] {
 }
 
 /* The visible label sizes the native picker to its current value. */
-.select-device-wrapper,
-.select-profile-wrapper {
+.select-device-wrapper {
 	display: flex;
 	align-items: center;
 	max-width: 100%;
 	padding-right: 26px;
 }
-:is(.select-device-wrapper, .select-profile-wrapper) span {
+:is(.select-device-wrapper) span {
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -328,12 +326,7 @@ input[type="range"] {
 	font-weight: 600;
 	line-height: 28px;
 }
-.select-profile-wrapper {
-	color: var(--secondary);
-	font-size: 15px;
-	line-height: 25px;
-}
-:is(.select-device-wrapper, .select-profile-wrapper) select {
+:is(.select-device-wrapper) select {
 	position: absolute;
 	inset: 0;
 	height: 100%;
@@ -341,13 +334,13 @@ input[type="range"] {
 	padding: 0;
 	opacity: 0;
 }
-:is(.select-device-wrapper, .select-profile-wrapper):hover {
+:is(.select-device-wrapper):hover {
 	color: white;
 }
-:is(.select-device-wrapper, .select-profile-wrapper):hover::after {
+:is(.select-device-wrapper):hover::after {
 	border-color: white;
 }
-:is(.select-device-wrapper, .select-profile-wrapper):has(select:focus-visible) {
+:is(.select-device-wrapper):has(select:focus-visible) {
 	outline: 2px solid var(--signal);
 	outline-offset: 3px;
 	border-radius: 2px;

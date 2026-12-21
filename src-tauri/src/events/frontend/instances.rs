@@ -297,6 +297,68 @@ pub async fn set_page_destination(app: AppHandle, context: ActionContext, target
 	Ok(updated)
 }
 
+/// Persist one field of the bundled switch-profile action. A device change
+/// keeps existing targets where possible, otherwise chooses an available root.
+#[command]
+pub async fn set_switch_profile_target(app: AppHandle, context: ActionContext, target_device: String, field: String, target: Option<String>) -> Result<ActionInstance, Error> {
+	use crate::store::profile_pages::root_id;
+	use crate::store::profiles::get_device_profiles;
+
+	let mut locks = acquire_locks_mut().await;
+	let info = crate::shared::DEVICES.get(&context.device).ok_or_else(|| Error::new("Device not found".to_owned()))?.value().clone();
+	if !get_device_profiles(&context.device)?.contains(&context.profile) || !crate::shared::DEVICES.contains_key(&target_device) {
+		return Err(Error::new("Device or profile no longer exists".to_owned()));
+	}
+	let mut roots = get_device_profiles(&target_device)?;
+	roots.retain(|id| root_id(id) == id);
+	roots.sort();
+	roots.dedup();
+
+	let instance = get_instance_mut(&context, &mut locks).await?.ok_or_else(|| Error::new("Action no longer exists".to_owned()))?;
+	if !instance.is_starterpack_switch_profile() {
+		return Err(Error::new("Not a Switch Profile action".to_owned()));
+	}
+	let old = instance.settings.clone();
+	let mut settings = old.as_object().cloned().unwrap_or_default();
+	let current_device = settings.get("device").and_then(|value| value.as_str()).filter(|id| !id.is_empty()).unwrap_or(&context.device);
+	if field == "device" {
+		let fallback = roots
+			.iter()
+			.find(|id| id.as_str() == "Default")
+			.or_else(|| roots.first())
+			.ok_or_else(|| Error::new("No profiles found".to_owned()))?;
+		settings.insert("device".to_owned(), target_device.clone().into());
+		for key in ["profile", "anticlockwise", "clockwise"] {
+			let previous = settings.get(key).and_then(|value| value.as_str()).unwrap_or("Default");
+			if !roots.iter().any(|id| id == previous) {
+				settings.insert(key.to_owned(), fallback.clone().into());
+			}
+		}
+	} else {
+		if current_device != target_device || !(field == "profile" || (context.controller == "Encoder" && matches!(field.as_str(), "anticlockwise" | "clockwise"))) {
+			return Err(Error::new("Invalid or stale profile field".to_owned()));
+		}
+		let target = target.filter(|id| roots.contains(id)).ok_or_else(|| Error::new("Profile no longer exists".to_owned()))?;
+		settings.insert("device".to_owned(), target_device.into());
+		settings.insert(field, target.into());
+	}
+	instance.settings = serde_json::Value::Object(settings);
+	let updated = instance.clone();
+	let store = locks.profile_stores.get_profile_store_mut(&info, &context.profile).await?;
+	if let Err(error) = store.save() {
+		if let Some(instance) = get_instance_mut(&context, &mut locks).await? {
+			instance.settings = old;
+		}
+		return Err(error.into());
+	}
+	store.value.stale = false;
+	if let Err(error) = crate::events::outbound::settings::did_receive_settings(&updated, false).await {
+		log::warn!("Failed to notify Switch Profile plugin about settings: {error}");
+	}
+	let _ = update_state(&app, context, &mut locks).await;
+	Ok(updated)
+}
+
 #[command]
 pub async fn set_child_delay(parent_context: ActionContext, index: usize, delay_ms: u64) -> Result<serde_json::Value, Error> {
 	let mut locks = acquire_locks_mut().await;

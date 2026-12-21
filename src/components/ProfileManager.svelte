@@ -84,7 +84,4 @@
 	}
 </script>
 
-<div class="select-profile-wrapper">
-	<span aria-hidden="true">{value.split("/").pop()}</span>
-	<ProfilePicker {folders} {value} label={$t("profile_manager.label")} onPick={setProfile} />
-</div>
+<ProfilePicker {folders} {value} label={$t("profile_manager.label")} onPick={setProfile} compact placeholder={$t("profile_manager.select_profile.placeholder")} />

@@ -164,7 +164,7 @@ pub async fn process_incoming_message(data: Result<Message, Error>, uuid: &str, 
 			InboundEventType::ShowOk(event) => misc::show_ok(event).await,
 			InboundEventType::SendToPropertyInspector(event) => property_inspector::send_to_property_inspector(event).await,
 			InboundEventType::SendToPlugin(_) => Ok(()),
-			InboundEventType::SwitchProfile(event) => misc::switch_profile(event).await,
+			InboundEventType::SwitchProfile(event) => misc::switch_profile(event, uuid).await,
 			InboundEventType::DeviceBrightness(event) => misc::device_brightness(event).await,
 		} && !error.to_string().contains("closed connection")
 		{
