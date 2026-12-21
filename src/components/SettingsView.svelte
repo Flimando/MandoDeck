@@ -243,7 +243,7 @@
 				{:else if section.id === "about"}
 					<div class="my-4 text-neutral-400">{@html buildInfo ?? ""}</div>
 					<div class="files">
-						<button class="control" on:click={() => invoke("open_url", { url: "https://github.com/nekename/OpenDeck" })}><Star size={18} />GitHub</button>
+						<button class="control" on:click={() => invoke("open_url", { url: "https://github.com/Flimando/MandoDeck" })}><Star size={18} />GitHub</button>
 						<button class="control" on:click={() => invoke("open_url", { url: "https://github.com/sponsors/nekename" })}
 							><Heart size={18} />GitHub Sponsors</button
 						>

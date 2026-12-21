@@ -90,7 +90,7 @@ jobs:
           tauriScript: deno task tauri
           args: ${{ matrix.args }}
           tagName: mando-v__VERSION__-${{ github.run_number }}
-          releaseName: MandoDeck (OpenDeck v__VERSION__) build ${{ github.run_number }}
+          releaseName: MandoDeck v__VERSION__ build ${{ github.run_number }}
           releaseBody: "Native packages from commit ${{ github.sha }}. Review the draft and test hardware before publishing."
           releaseDraft: true
           prerelease: false

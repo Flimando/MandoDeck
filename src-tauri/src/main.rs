@@ -265,21 +265,34 @@ If you have already donated, thank you so much for your support!"#,
 
 			async fn update() -> Result<(), anyhow::Error> {
 				let res = reqwest::Client::new()
-					.get("https://api.github.com/repos/nekename/OpenDeck/releases/latest")
+					.get("https://api.github.com/repos/Flimando/MandoDeck/releases/latest")
 					.header("Accept", "application/vnd.github+json")
-					.header("User-Agent", "OpenDeck")
+					.header("User-Agent", PRODUCT_NAME)
 					.send()
-					.await?
-					.json::<serde_json::Value>()
 					.await?;
-				let tag_name = res.get("tag_name").unwrap().as_str().unwrap();
-				if semver::Version::parse(built_info::PKG_VERSION)?.cmp(&semver::Version::parse(&tag_name[1..])?) == Ordering::Less {
+				// A fresh fork may not have a published release yet.
+				if res.status() == reqwest::StatusCode::NOT_FOUND {
+					return Ok(());
+				}
+				let res = res.error_for_status()?.json::<serde_json::Value>().await?;
+				let Some(tag_name) = res.get("tag_name").and_then(|value| value.as_str()) else {
+					return Ok(());
+				};
+				// Fork tags use mando-v<upstream-version>-<build-number>. Compare
+				// the application version, not the release workflow's build count.
+				let Some((version, build)) = tag_name.strip_prefix("mando-v").and_then(|tag| tag.rsplit_once('-')) else {
+					return Ok(());
+				};
+				if build.parse::<u64>().is_err() {
+					return Ok(());
+				}
+				if semver::Version::parse(built_info::PKG_VERSION)?.cmp(&semver::Version::parse(version)?) == Ordering::Less {
 					let app = APP_HANDLE.get().unwrap();
 					app.dialog()
 						.message(format!(
 							"A new version of {PRODUCT_NAME}, {}, is available.\nUpdate description:\n\n{}",
 							tag_name,
-							res.get("body").map(|v| v.as_str().unwrap()).unwrap_or("No description").trim()
+							res.get("body").and_then(|value| value.as_str()).unwrap_or("No description").trim()
 						))
 						.title(format!("{PRODUCT_NAME} update available"))
 						.show(|_| ());
