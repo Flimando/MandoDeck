@@ -1,7 +1,7 @@
-# Build from the repository root: makepkg -p packaging/arch/PKGBUILD
+# Build from this directory: cd packaging/arch && makepkg
 # The checked-out source is the source of truth (including Cargo.lock and deno.lock).
 pkgname=mandodeck
-pkgver=$(sed -n 's/^version = "\([^"]*\)"/\1/p' src-tauri/Cargo.toml | head -n1)
+pkgver=$(sed -n 's/^version = "\([^"]*\)"/\1/p' "${startdir:-$PWD}/../../src-tauri/Cargo.toml" | head -n1)
 pkgrel=${MANDODECK_BUILD_NUMBER:-1}
 pkgdesc='Desktop stream controller software based on OpenDeck'
 arch=('x86_64')
@@ -19,13 +19,13 @@ conflicts=('opendeck' 'opendeck-bin' 'opendeck-git')
 options=('!debug')
 
 build() {
-  cd "$startdir"
+  cd "$startdir/../.."
   deno install --frozen
   deno task tauri build --no-bundle -- --locked
 }
 
 package() {
-  cd "$startdir"
+  cd "$startdir/../.."
   install -Dm755 src-tauri/target/release/opendeck "$pkgdir/usr/bin/opendeck"
   # Tauri resolves Linux resources by productName (mandodeck), not mainBinaryName.
   install -d "$pkgdir/usr/lib/mandodeck"

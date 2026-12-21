@@ -148,14 +148,22 @@ jobs:
           useradd --create-home builder
           chown -R builder:builder "$GITHUB_WORKSPACE"
       - name: Build native pacman package
+        working-directory: packaging/arch
+        shell: bash
         env:
           MANDODECK_BUILD_NUMBER: ${{ github.run_number }}
         run: |
-          runuser -u builder -- env PKGEXT=.pkg.tar.zst MANDODECK_BUILD_NUMBER="$MANDODECK_BUILD_NUMBER" makepkg -p packaging/arch/PKGBUILD --noconfirm --nosign
+          set -euo pipefail
+          runuser -u builder -- env PKGEXT=.pkg.tar.zst MANDODECK_BUILD_NUMBER="$MANDODECK_BUILD_NUMBER" makepkg --packagelist
+          runuser -u builder -- env PKGEXT=.pkg.tar.zst MANDODECK_BUILD_NUMBER="$MANDODECK_BUILD_NUMBER" makepkg --noconfirm --nosign
       - name: Verify package contents and linkage
+        working-directory: packaging/arch
+        shell: bash
         run: |
-          set -eu
-          package=$(find . -maxdepth 1 -name 'mandodeck-*-x86_64.pkg.tar.zst' -print)
+          set -euo pipefail
+          set -- mandodeck-*-x86_64.pkg.tar.zst
+          test "$#" -eq 1
+          package="$1"
           test -f "$package"
           pacman -Qip "$package"
           pacman -Qlp "$package" | tee /tmp/mandodeck-files
@@ -172,7 +180,7 @@ jobs:
           name: mandodeck-arch-linux-x64
           retention-days: 7
           if-no-files-found: error
-          path: mandodeck-*-x86_64.pkg.tar.zst
+          path: packaging/arch/mandodeck-*-x86_64.pkg.tar.zst
 
   attach-arch:
     name: Attach Arch package to draft
