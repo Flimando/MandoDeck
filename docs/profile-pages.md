@@ -24,11 +24,11 @@ Expand **Application profiles** to assign profiles to apps or choose a default f
 
 ## Storage and compatibility
 
-Existing profiles need no migration. An extra page is a sibling profile file. For example, page 2 of `Studio/Live` uses `Studio/Live~md-page-2.json`. The suffix is reserved. Keep these files together when transferring a profile. Older builds may show them as ordinary profiles and cannot operate the new page keys.
+Existing profiles need no migration. An extra page is a sibling profile file. New pages use `Studio/Live~md-page-2~<uuid>.json`; existing numbered IDs such as `Studio/Live~md-page-2.json` still work. The suffix is reserved. The display number can be reused, but the ID and jump target cannot. Keep these files together when transferring a profile. Older builds may show them as ordinary profiles and cannot operate the new page keys.
 
-The editor handles `key_moved` for the originating device and invokes the existing profile switch. Navigation keys are standalone keypad actions. The jump destination uses the first state's name, so an edited key title does not change it. The Plus strip displays action names and visible titles. It does not emulate plugin-specific touch layouts.
+The Rust backend handles navigation on the originating device from its current profile and emits `profile_changed` after the switch. Navigation keys are standalone keypad actions. The jump destination uses the first state's name (stable page token rather than display number), so an edited key title does not change it. The Plus strip displays action names and visible titles. It does not emulate plugin-specific touch layouts.
 
-The only Rust change skips offline queueing for the built-in `opendeck` ID. It has no plugin process to consume queued events. There are no new Tauri commands, storage fields or dependencies.
+Profile family rename, duplicate and delete operations hold the profile and application mapping locks and roll back individual filesystem operations on ordinary I/O failure. Deleted files are staged under `.profile-transaction-*` within the configuration directory; if a rollback or cleanup fails, recovery files may remain there. This is not a crash-atomic database transaction. Built-in actions skip offline plugin queueing. No new dependencies are required.
 
 ## Verification
 

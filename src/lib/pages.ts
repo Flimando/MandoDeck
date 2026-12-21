@@ -3,7 +3,9 @@ import type { ActionInstance } from "./ActionInstance.ts";
 
 // Page 1 is the original profile. "~" cannot be entered in profile names.
 // A suffix keeps folder profiles within OpenDeck's single directory level.
-const suffix = /~md-page-([2-9]|[1-9]\d+)$/;
+// Legacy numbered IDs remain readable. New IDs have a permanent UUID so a
+// deleted page can never become the destination of an old jump again.
+const suffix = /~md-page-([2-9]|[1-9]\d+)(?:~([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}))?$/;
 export function rootId(id: string) {
 	return id.replace(suffix, "");
 }
@@ -20,12 +22,22 @@ export function profileFolders(ids: string[]) {
 export function pageNumber(id: string) {
 	return Number(id.match(suffix)?.[1] ?? 1);
 }
-export function pageId(id: string, page: number) {
-	return rootId(id) + (page === 1 ? "" : `~md-page-${page}`);
+export function pageId(id: string, page: number, token?: string) {
+	return rootId(id) + (page === 1 ? "" : `~md-page-${page}${token ? "~" + token : ""}`);
+}
+export function newPageId(id: string, page: number) {
+	return pageId(id, page, crypto.randomUUID());
+}
+// The jump stores the suffix, not the root, so duplication/renaming preserves it.
+export function pageToken(id: string) {
+	return id.match(suffix)?.[0].slice("~md-page-".length) ?? "1";
+}
+export function rebasePage(id: string, newRoot: string) {
+	return rootId(newRoot) + id.slice(rootId(id).length);
 }
 export function pagesFor(ids: string[], id: string) {
 	const root = rootId(id);
-	return [...new Set([root, ...ids.filter((item) => rootId(item) === root)])].sort((a, b) => pageNumber(a) - pageNumber(b));
+	return [...new Set(ids.filter((item) => rootId(item) === root))].sort((a, b) => pageNumber(a) - pageNumber(b) || (a < b ? -1 : a > b ? 1 : 0));
 }
 export const pageKeys = ["previous", "next", "jump"] as const;
 export type PageKey = (typeof pageKeys)[number];
@@ -37,7 +49,7 @@ export function destination(ids: string[], active: string, instance: ActionInsta
 	const key = pageKey(instance.action.uuid);
 	const index = pages.indexOf(active);
 	if (!key || index < 0) return;
-	if (key === "jump") return pages.find((id) => pageNumber(id) === Number(instance.states[0]?.name));
+	if (key === "jump") return pages.find((id) => pageToken(id) === instance.states[0]?.name);
 	return pages[(index + (key === "next" ? 1 : -1) + pages.length) % pages.length];
 }
 export function pageAction(key: PageKey, name: string): Action {

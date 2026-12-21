@@ -25,18 +25,12 @@
 
 	async function getReadme(repo: string): Promise<string> {
 		// Only plugin details need the Markdown renderer.
-		const [{ default: DOMPurify }, { marked }, { default: markedAlert }, { baseUrl }] = await Promise.all([
+		const [{ default: DOMPurify }, { Marked }, { default: markedAlert }, { baseUrl }] = await Promise.all([
 			import("dompurify"),
 			import("marked"),
 			import("marked-alert"),
 			import("marked-base-url"),
 		]);
-		const renderer = new marked.Renderer();
-		renderer.link = function (token) {
-			const rendered = marked.Renderer.prototype.link.call(this, token);
-			return rendered.replace("<a", `<a target="_blank" `);
-		};
-		marked.use({ renderer });
 		const urls = [
 			"https://raw.githubusercontent.com/" + repo + "/main/README.md",
 			"https://raw.githubusercontent.com/" + repo + "/main/readme.md",
@@ -46,20 +40,21 @@
 		for (const url of urls) {
 			const response = await fetch(url).catch(() => null);
 			if (response?.ok) {
-				marked.use(markedAlert());
-				marked.use(baseUrl(url));
-				return await marked.parse(DOMPurify.sanitize(await response.text()).replace(/<a/g, '<a target="_blank" '));
+				const parser = new Marked(markedAlert(), baseUrl(url));
+				// Markdown can generate HTML and unsafe URI attributes. Sanitize
+				// the result, never just the Markdown source.
+				return DOMPurify.sanitize(await parser.parse(await response.text()), { FORBID_TAGS: ["style", "form", "iframe"] });
 			}
 		}
-		return await marked.parse($t("plugin_details.readme.not_found", { repo }));
+		return DOMPurify.sanitize(await new Marked().parse($t("plugin_details.readme.not_found", { repo })));
 	}
 
 	function handleReadmeClick(event: MouseEvent | KeyboardEvent) {
-		const link = (event.target as HTMLElement).closest("a");
-		if (link && link.href) {
-			event.preventDefault();
-			window.open(link.href);
-		}
+		if (event instanceof KeyboardEvent && event.key !== "Enter") return;
+		const link = (event.target as Element | null)?.closest<HTMLAnchorElement>("a[href]");
+		if (!link) return;
+		event.preventDefault();
+		if (link.protocol === "https:" || link.protocol === "http:") window.open(link.href);
 	}
 
 	onMount(async () => {

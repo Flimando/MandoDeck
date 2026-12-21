@@ -35,6 +35,14 @@ pub async fn key_down(device: &str, key: u8) -> Result<(), anyhow::Error> {
 	KEY_DOWN_TARGETS.insert((device.to_owned(), key), context.clone());
 
 	let Some(instance) = get_slot_mut(&context, &mut locks).await? else { return Ok(()) };
+	if instance.action.plugin == "opendeck" && crate::store::profile_pages::is_navigation(&instance.action.uuid) {
+		let ids = crate::store::profiles::get_device_profiles(device)?;
+		let destination = crate::store::profile_pages::destination(&ids, &context.profile, &instance.action.uuid, instance.states.first().map_or("", |state| state.name.as_str()));
+		if let Some(id) = destination.filter(|id| id != &context.profile) {
+			crate::events::frontend::profiles::select_profile_locked(device, &id, &mut locks, false).await?;
+		}
+		return Ok(());
+	}
 	if instance.action.uuid == "opendeck.multiaction" {
 		let children = instance.children.clone().unwrap_or_default();
 		let delays: Vec<u64> = instance
@@ -150,6 +158,9 @@ pub async fn key_up(device: &str, key: u8) -> Result<(), anyhow::Error> {
 
 	let slot = get_slot_mut(&context, &mut locks).await?;
 	let Some(instance) = slot else { return Ok(()) };
+	if instance.action.plugin == "opendeck" && crate::store::profile_pages::is_navigation(&instance.action.uuid) {
+		return Ok(());
+	}
 
 	if instance.action.uuid == "opendeck.toggleaction" {
 		let index = instance.current_state as usize;

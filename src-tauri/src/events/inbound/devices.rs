@@ -36,7 +36,13 @@ pub async fn register_device(uuid: &str, mut event: PayloadEvent<crate::shared::
 			.chain(profile.value.sliders.iter().flatten())
 			.chain(profile.value.infobars.iter().flatten())
 		{
-			let _ = crate::events::outbound::will_appear::will_appear(instance).await;
+			if let Some(children) = &instance.children {
+				for child in children {
+					let _ = crate::events::outbound::will_appear::will_appear(child).await;
+				}
+			} else {
+				let _ = crate::events::outbound::will_appear::will_appear(instance).await;
+			}
 		}
 
 		use tauri_plugin_aptabase::EventTracker;
@@ -69,7 +75,13 @@ pub async fn deregister_device(uuid: &str, event: PayloadEvent<String>) -> Resul
 			.chain(profile.value.sliders.iter().flatten())
 			.chain(profile.value.infobars.iter().flatten())
 		{
-			let _ = crate::events::outbound::will_appear::will_disappear(instance, false).await;
+			if let Some(children) = &instance.children {
+				for child in children {
+					let _ = crate::events::outbound::will_appear::will_disappear(child, false).await;
+				}
+			} else {
+				let _ = crate::events::outbound::will_appear::will_disappear(instance, false).await;
+			}
 		}
 
 		// Flush any pending profile writes before removing the device.

@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 import type { ActionInstance } from "../src/lib/ActionInstance.ts";
-import { destination, pageAction, pageId, pageKey, pageNumber, pagesFor, profileFolders, rootId, type PageKey } from "../src/lib/pages.ts";
+import { destination, pageAction, pageId, pageKey, pageNumber, pagesFor, profileFolders, rootId, newPageId, pageToken, rebasePage, type PageKey } from "../src/lib/pages.ts";
 
 const root = "Studio/Streaming";
 const second = pageId(root, 2);
@@ -60,6 +60,34 @@ Deno.test("Jump survives title edits, reload and duplication, and never creates 
 		undefined,
 	);
 	equal(pageKey("com.amansprojects.starterpack.switchprofile"), undefined);
+});
+
+Deno.test("Deleted destination never reactivates when its display number is reused", () => {
+	const old = newPageId(root, 3);
+	const replacement = newPageId(root, 3);
+	const jump = key("jump");
+	jump.states[0].name = pageToken(old);
+	equal(pageNumber(old), 3);
+	equal(pageNumber(replacement), 3);
+	equal(rootId(old), root);
+	equal(destination([root, old], root, jump), old);
+	equal(destination([root, replacement], root, jump), undefined);
+	const copied = rebasePage(old, "Copy");
+	equal(destination(["Copy", copied], "Copy", jump), copied);
+	equal(rootId(copied), "Copy");
+});
+
+Deno.test("A deleted legacy page cannot be resurrected by a new page", () => {
+	const jump = key("jump");
+	jump.states[0].name = "3";
+	const replacement = newPageId(root, 3);
+	equal(destination([root, replacement], root, jump), undefined);
+	equal(destination([root, pageId(root, 3)], root, jump), pageId(root, 3));
+});
+
+Deno.test("Missing root is not silently synthesized", () => {
+	equal(pagesFor([second], second), [second]);
+	equal(destination([second], second, key("next")), second);
 });
 
 function equal(actual: string | string[] | number | undefined, expected: typeof actual) {

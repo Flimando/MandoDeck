@@ -2,6 +2,7 @@
 	import ActionIcon from "./ActionIcon.svelte";
 	import Pencil from "phosphor-svelte/lib/Pencil";
 	import { pageKey, pageNumber, destination } from "$lib/pages";
+	import { profileOperations } from "$lib/profileOperations";
 	import { onDestroy } from "svelte";
 	import X from "phosphor-svelte/lib/X";
 
@@ -16,6 +17,7 @@
 
 	import { invoke } from "@tauri-apps/api/core";
 	import { listen } from "@tauri-apps/api/event";
+	import { message } from "@tauri-apps/plugin-dialog";
 
 	let iframes: { [context: string]: HTMLIFrameElement } = {};
 	let iframeContainer: HTMLDivElement;
@@ -219,13 +221,23 @@
 	$: key = current && pageKey(current.action.uuid);
 	$: target = current && key ? destination(pages, profile.id, current) : undefined;
 	async function choosePage(instance: ActionInstance, id: string) {
-		const number = String(pageNumber(id));
 		const index = profile.keys.indexOf(instance);
 		if (index < 0 || !pages.includes(id)) return;
-		const state = { ...instance.states[0], name: number };
-		if (state.text === instance.states[0].name) state.text = number;
-		await invoke("set_state", { context: instance.context, index: 0, state });
-		if (profile.keys[index] === instance) profile.keys[index] = { ...instance, states: [state] };
+		const deviceId = device.id;
+		const profileId = profile.id;
+		try {
+			const updated = await profileOperations.run(deviceId, () =>
+				invoke<ActionInstance>("set_page_destination", { context: instance.context, target: id }),
+			);
+			// An earlier write can replace the object; compare stable context
+			// instead of object identity and only update the originating profile.
+			if (device.id === deviceId && profile.id === profileId && profile.keys[index]?.context === updated.context &&
+				pageKey(profile.keys[index]!.action.uuid) === "jump") {
+				profile.keys[index] = updated;
+			}
+		} catch (error) {
+			await message(String(error), { title: $t("pages.title") });
+		}
 	}
 </script>
 

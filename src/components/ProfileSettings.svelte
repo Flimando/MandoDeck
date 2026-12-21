@@ -13,7 +13,8 @@
 	import Trash from "phosphor-svelte/lib/Trash";
 	import X from "phosphor-svelte/lib/X";
 	import { t } from "$lib/i18n";
-	import { rootId, pageId, pagesFor, pageNumber, profileFolders } from "$lib/pages";
+	import { rootId, pagesFor, profileFolders } from "$lib/pages";
+	import { profileOperations } from "$lib/profileOperations";
 	import type { DeviceInfo } from "$lib/DeviceInfo";
 	import type { Profile } from "$lib/Profile";
 	import type ProfileManager from "./ProfileManager.svelte";
@@ -80,18 +81,6 @@
 		else delete next[name][device.id];
 		await saveMappings(next);
 	}
-	async function updateMappings(previous: string, id?: string) {
-		const next = structuredClone(applicationProfiles);
-		let changed = false;
-		for (const devices of Object.values(next)) {
-			if (devices[device.id] !== previous) continue;
-			if (id) devices[device.id] = id;
-			else delete devices[device.id];
-			changed = true;
-		}
-		if (changed) await saveMappings(next);
-	}
-
 	async function beginEdit(id: string, button: HTMLButtonElement) {
 		trigger = button;
 		editing = draft = id;
@@ -118,43 +107,23 @@
 	}
 	async function deleteProfile(id: string) {
 		if (id === value || !(await ask($t("pages.deleteProfile", { id }), { title: $t("profile_manager.delete") }))) return;
-		if (id === value) return;
-		try {
-			for (const item of pagesFor(ids, id).reverse()) {
-				await invoke("delete_profile", { device: device.id, profile: item });
-			}
-			if (target === id) target = "";
-			await updateMappings(id);
-		} finally {
-			await manager.refresh();
-		}
+		await profileOperations.run(device.id, () => invoke("delete_profile_family", { device: device.id, id }));
+		if (target === id) target = "";
+		applicationProfiles = await invoke<Mappings>("get_application_profiles");
+		await manager.refresh();
 	}
 
 	function taken(id: string) {
 		return ids.some((item) => rootId(item).toLowerCase() === id.toLowerCase());
 	}
 	async function renameFamily(oldId: string, newId: string, retain: boolean) {
-		const moved: [string, string][] = [];
-		try {
-			for (const source of pagesFor(ids, oldId)) {
-				const destination = pageId(newId, pageNumber(source));
-				await invoke("rename_profile", { device: device.id, oldId: source, newId: destination, retain });
-				moved.push([source, destination]);
-			}
-			if (!retain) {
-				await updateMappings(oldId, newId);
-				if (target === oldId) target = newId;
-				editing = null;
-			}
-		} catch (error) {
-			for (const [source, destination] of moved.reverse()) {
-				if (retain) await invoke("delete_profile", { device: device.id, profile: destination });
-				else await invoke("rename_profile", { device: device.id, oldId: destination, newId: source, retain: false });
-			}
-			await message(String(error), { title: $t("profile_manager.rename.failed") });
-		} finally {
-			await manager.refresh();
+		await profileOperations.run(device.id, () => invoke("rename_profile_family", { device: device.id, oldId, newId, retain }));
+		if (!retain) {
+			if (target === oldId) target = newId;
+			editing = null;
+			applicationProfiles = await invoke<Mappings>("get_application_profiles");
 		}
+		await manager.refresh();
 	}
 
 	function duplicateProfile(id: string) {

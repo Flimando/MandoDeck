@@ -1,6 +1,10 @@
-use super::Store;
+use super::{
+	Store,
+	profile_pages::{self, FileTransaction},
+};
+use crate::application_watcher::ApplicationProfiles;
 
-use crate::shared::{ActionInstance, DEVICES, DeviceInfo, Profile, config_dir, copy_dir, initialise_encoder_layout};
+use crate::shared::{ActionInstance, DEVICES, DeviceInfo, Profile, config_dir, initialise_encoder_layout};
 
 use std::collections::HashMap;
 use std::fs;
@@ -89,84 +93,111 @@ impl ProfileStores {
 		self.stores.remove(&Self::canonical_id(device, id));
 	}
 
-	pub fn delete_profile(&mut self, device: &str, id: &str) {
-		self.remove_profile(device, id);
-		let config_dir = config_dir();
-		#[cfg(target_os = "windows")]
-		let id = &id.replace('/', "\\");
-		let path = config_dir.join("profiles").join(device).join(format!("{id}.json"));
-		let _ = fs::remove_file(&path);
-		// This is safe as `remove_dir` errors if the directory is not empty.
-		let _ = fs::remove_dir(path.parent().unwrap());
-		let images_path = config_dir.join("images").join(device).join(id);
-		let _ = fs::remove_dir_all(images_path);
-	}
-
-	pub async fn rename_profile(&mut self, device: &DeviceInfo, old_id: &str, new_id: &str, retain: bool) -> Result<(), anyhow::Error> {
-		if !retain {
-			// Remove from the store but don't delete the file
-			self.remove_profile(&device.id, old_id);
+	/// Rename, duplicate or remove an entire family (or one explicitly selected
+	/// page). The caller holds the application mapping lock and both profile locks.
+	pub async fn change_profiles(&mut self, device: &DeviceInfo, members: Vec<String>, new_root: Option<&str>, retain: bool, mappings: &mut Store<ApplicationProfiles>) -> Result<(), anyhow::Error> {
+		if members.is_empty() || members.iter().any(|id| !profile_pages::valid_id(id)) {
+			return Err(anyhow!("Invalid or empty profile family"));
 		}
-
-		let config_dir = config_dir();
-
-		// Construct old and new paths (handling Windows path separators)
-		#[cfg(target_os = "windows")]
-		let old_path_id = old_id.replace('/', "\\");
-		#[cfg(not(target_os = "windows"))]
-		let old_path_id = old_id;
-
-		#[cfg(target_os = "windows")]
-		let new_path_id = new_id.replace('/', "\\");
-		#[cfg(not(target_os = "windows"))]
-		let new_path_id = new_id;
-
-		let old_path = config_dir.join("profiles").join(&device.id).join(format!("{}.json", old_path_id));
-		let new_path = config_dir.join("profiles").join(&device.id).join(format!("{}.json", new_path_id));
-
-		// Create parent directory for new path if it doesn't exist
-		if let Some(parent) = new_path.parent() {
-			fs::create_dir_all(parent)?;
-		}
-
-		// Rename the profile file
-		if !retain {
-			fs::rename(&old_path, &new_path)?;
-
-			// Clean up empty old directory if profile was in a folder
-			if let Some(parent) = old_path.parent() {
-				// This is safe as `remove_dir` errors if the directory is not empty.
-				let _ = fs::remove_dir(parent);
+		if let Some(root) = new_root {
+			if !profile_pages::valid_new_root(root) {
+				return Err(anyhow!("Invalid profile name"));
 			}
-		} else {
-			fs::copy(&old_path, &new_path)?;
+			let existing = get_device_profiles(&device.id)?;
+			if existing.iter().any(|id| profile_pages::root_id(id).to_lowercase() == root.to_lowercase()) {
+				return Err(anyhow!("Profile already exists: {root}"));
+			}
 		}
 
-		// Rename images directory if it exists
-		let old_images_path = config_dir.join("images").join(&device.id).join(old_path_id);
-		let new_images_path = config_dir.join("images").join(&device.id).join(new_path_id);
+		// Save cached state before taking disk snapshots (including active
+		// profiles being duplicated).
+		for id in &members {
+			let canonical = Self::canonical_id(&device.id, id);
+			if !self.stores.contains_key(&canonical) {
+				let store = Store::<Profile>::open_existing(&canonical, &config_dir().join("profiles"))?;
+				self.stores.insert(canonical.clone(), store);
+			}
+			let store = self.stores.get_mut(&canonical).unwrap();
+			store.save()?;
+			store.value.stale = false;
+		}
 
-		if old_images_path.exists() {
-			if let Some(parent) = new_images_path.parent() {
-				fs::create_dir_all(parent)?;
+		let config = config_dir();
+		let profiles_dir = config.join("profiles");
+		let path_for = |id: &str| profiles_dir.join(format!("{}.json", Self::canonical_id(&device.id, id)));
+		let images_for = |id: &str| config.join("images").join(Self::canonical_id(&device.id, id));
+		let mut tx = FileTransaction::new(&config)?;
+		let mut new_stores = Vec::new();
+		let mut changes = HashMap::new();
+		let operation = (|| -> Result<(), anyhow::Error> {
+			for id in &members {
+				let source = path_for(id);
+				let images = images_for(id);
+				let dest = new_root.map(|root| profile_pages::rebase(id, root));
+				if let Some(ref dest) = dest {
+					let target = path_for(dest);
+					let target_images = images_for(dest);
+					if target_images.try_exists()? || target.with_extension("json.bak").try_exists()? || target.with_extension("json.temp").try_exists()? {
+						return Err(anyhow!("Destination data already exists: {dest}"));
+					}
+					tx.transfer(&source, &target, retain)?;
+					if images.try_exists()? {
+						tx.transfer(&images, &target_images, retain)?;
+					}
+					if !retain {
+						tx.remove(&source.with_extension("json.bak"))?;
+						tx.remove(&source.with_extension("json.temp"))?;
+					}
+					let canonical = Self::canonical_id(&device.id, dest);
+					let store = Store::<Profile>::open_existing(&canonical, &profiles_dir)?;
+					new_stores.push((canonical, store));
+				} else {
+					tx.remove(&source)?;
+					tx.remove(&source.with_extension("json.bak"))?;
+					tx.remove(&source.with_extension("json.temp"))?;
+					tx.remove(&images)?;
+				}
+				changes.insert(id.clone(), dest);
 			}
 
 			if !retain {
-				fs::rename(&old_images_path, &new_images_path)?;
-
-				// Clean up empty old images directory
-				if let Some(parent) = old_images_path.parent() {
-					// This is safe as `remove_dir` errors if the directory is not empty.
-					let _ = fs::remove_dir(parent);
+				let old = mappings.value.clone();
+				let mut updated = old.clone();
+				for devices in updated.values_mut() {
+					let change = devices.get(&device.id).and_then(|id| changes.get(id));
+					match change {
+						Some(Some(id)) => {
+							devices.insert(device.id.clone(), id.clone());
+						}
+						Some(None) => {
+							devices.remove(&device.id);
+						}
+						None => {}
+					}
 				}
-			} else {
-				copy_dir(&old_images_path, &new_images_path)?;
+				updated.retain(|_, devices| !devices.is_empty());
+				if updated != old {
+					mappings.value = updated;
+					if let Err(error) = mappings.save() {
+						mappings.value = old;
+						if let Err(restore_error) = mappings.save() {
+							return Err(anyhow!("Failed to save application mappings: {error}; restore failed: {restore_error}"));
+						}
+						return Err(error);
+					}
+				}
+			}
+			Ok(())
+		})();
+
+		tx.finish(operation)?;
+		// Keep memory unchanged until all filesystem and mapping writes succeed.
+		if !retain {
+			for id in &members {
+				self.remove_profile(&device.id, id);
 			}
 		}
-
-		// Reload the new profile
-		self.get_profile_store_mut(device, new_id).await?;
-
+		self.stores.extend(new_stores);
 		Ok(())
 	}
 
@@ -221,8 +252,11 @@ impl DeviceStores {
 	pub fn set_selected_profile(&mut self, device: &str, id: String) -> Result<(), anyhow::Error> {
 		if self.stores.contains_key(device) {
 			let store = self.stores.get_mut(device).unwrap();
-			store.value.selected_profile = id;
-			store.save()?;
+			let old = std::mem::replace(&mut store.value.selected_profile, id);
+			if let Err(error) = store.save() {
+				store.value.selected_profile = old;
+				return Err(error);
+			}
 		} else {
 			let default = DeviceConfig { selected_profile: id };
 

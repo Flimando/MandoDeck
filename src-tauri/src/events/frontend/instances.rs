@@ -20,6 +20,9 @@ pub async fn create_instance(app: AppHandle, mut action: Action, context: Contex
 	let slot = get_slot_mut(&context, &mut locks).await?;
 
 	if let Some(parent) = slot {
+		if action.plugin == "opendeck" && crate::store::profile_pages::is_navigation(&action.uuid) {
+			return Ok(None);
+		}
 		let Some(children) = &mut parent.children else { return Ok(None) };
 		let index = match children.last() {
 			None => 1,
@@ -235,14 +238,63 @@ pub async fn update_state(app: &AppHandle, context: ActionContext, locks: &mut L
 }
 
 #[command]
-pub async fn set_state(context: ActionContext, index: u16, state: ActionState) -> Result<(), Error> {
+pub async fn set_state(context: ActionContext, index: u16, mut state: ActionState) -> Result<(), Error> {
 	let mut locks = acquire_locks_mut().await;
-	let reference = get_instance_mut(&context, &mut locks).await?.unwrap();
-	reference.states[index as usize] = state;
+	let info = crate::shared::DEVICES.get(&context.device).ok_or_else(|| Error::new("Device not found".to_owned()))?.value().clone();
+	if !crate::store::profiles::get_device_profiles(&context.device)?.contains(&context.profile) {
+		return Err(Error::new("Profile no longer exists".to_owned()));
+	}
+	let reference = get_instance_mut(&context, &mut locks).await?.ok_or_else(|| Error::new("Action no longer exists".to_owned()))?;
+	let existing = reference.states.get_mut(index as usize).ok_or_else(|| Error::new("State no longer exists".to_owned()))?;
+	// The general image/title editor must not overwrite a newer page destination.
+	if reference.action.plugin == "opendeck" && reference.action.uuid == "opendeck.page.jump" && index == 0 {
+		state.name = existing.name.clone();
+	}
+	let old = std::mem::replace(existing, state);
 	let clone = reference.clone();
-	save_profile_now(&context.device, &mut locks).await?;
+	let store = locks.profile_stores.get_profile_store_mut(&info, &context.profile).await?;
+	if let Err(error) = store.save() {
+		if let Some(reference) = get_instance_mut(&context, &mut locks).await? {
+			reference.states[index as usize] = old;
+		}
+		return Err(error.into());
+	}
+	store.value.stale = false;
 	crate::events::outbound::states::title_parameters_did_change(&clone, index).await?;
 	Ok(())
+}
+
+#[command]
+pub async fn set_page_destination(app: AppHandle, context: ActionContext, target: String) -> Result<ActionInstance, Error> {
+	use crate::store::profile_pages::{page_number, page_token, root_id};
+	let mut locks = acquire_locks_mut().await;
+	let info = crate::shared::DEVICES.get(&context.device).ok_or_else(|| Error::new("Device not found".to_owned()))?.value().clone();
+	let ids = crate::store::profiles::get_device_profiles(&context.device)?;
+	if context.index != 0 || context.controller != "Keypad" || !ids.contains(&context.profile) || !ids.contains(&target) || root_id(&target) != root_id(&context.profile) {
+		return Err(Error::new("Invalid page destination".to_owned()));
+	}
+	let instance = get_instance_mut(&context, &mut locks).await?.ok_or_else(|| Error::new("Action no longer exists".to_owned()))?;
+	if instance.action.plugin != "opendeck" || instance.action.uuid != "opendeck.page.jump" {
+		return Err(Error::new("Not a page jump action".to_owned()));
+	}
+	let state = instance.states.first_mut().ok_or_else(|| Error::new("Page action has no state".to_owned()))?;
+	let old = state.clone();
+	// Preserve custom titles. Only update the automatically generated number.
+	if state.text == state.name.split('~').next().unwrap_or("") {
+		state.text = page_number(&target).to_string();
+	}
+	state.name = page_token(&target).to_owned();
+	let updated = instance.clone();
+	let store = locks.profile_stores.get_profile_store_mut(&info, &context.profile).await?;
+	if let Err(error) = store.save() {
+		if let Some(instance) = get_instance_mut(&context, &mut locks).await? {
+			instance.states[0] = old;
+		}
+		return Err(error.into());
+	}
+	store.value.stale = false;
+	let _ = update_state(&app, context, &mut locks).await;
+	Ok(updated)
 }
 
 #[command]

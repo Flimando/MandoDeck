@@ -1,0 +1,96 @@
+name: Native packages
+
+on:
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        required: true
+
+jobs:
+  bundle:
+    name: Bundle (${{ matrix.name }})
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macos-arm64
+            platform: macos-latest
+            target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin
+          - name: macos-x64
+            platform: macos-latest
+            target: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin
+          - name: linux-x64
+            platform: ubuntu-22.04
+            target: ""
+            args: ""
+          - name: linux-arm64
+            platform: ubuntu-22.04-arm
+            target: ""
+            args: ""
+          - name: windows-x64
+            platform: windows-latest
+            target: ""
+            args: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri -> target
+          key: ${{ matrix.name }}
+      - name: Native dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libudev-dev xdg-utils libdbus-1-dev libxkbcommon-dev libxkbcommon-x11-dev libssl-dev pkg-config
+      - run: deno install --frozen
+
+      # Same Tauri bundler as the release, without a tag or release ID.
+      - name: Build without publishing
+        if: '!inputs.publish'
+        uses: tauri-apps/tauri-action@v0
+        with:
+          tauriScript: deno task tauri
+          args: ${{ matrix.args }}
+
+      - name: Upload test installers
+        if: '!inputs.publish'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mandodeck-${{ matrix.name }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            src-tauri/target/**/release/bundle/**/*.AppImage
+            src-tauri/target/**/release/bundle/**/*.deb
+            src-tauri/target/**/release/bundle/**/*.rpm
+            src-tauri/target/**/release/bundle/**/*.dmg
+            src-tauri/target/**/release/bundle/**/*.msi
+            src-tauri/target/**/release/bundle/**/*.exe
+
+      - name: Build and attach to draft release
+        if: inputs.publish && github.ref == 'refs/heads/release' && github.event_name != 'pull_request'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tauriScript: deno task tauri
+          args: ${{ matrix.args }}
+          tagName: mando-v__VERSION__-${{ github.run_number }}
+          releaseName: MandoDeck (OpenDeck v__VERSION__) build ${{ github.run_number }}
+          releaseBody: "Native packages from commit ${{ github.sha }}. Review the draft and test hardware before publishing."
+          releaseDraft: true
+          prerelease: false

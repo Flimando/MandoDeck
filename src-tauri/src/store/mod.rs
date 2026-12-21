@@ -1,3 +1,4 @@
+pub mod profile_pages;
 pub mod profiles;
 mod simplified_profile;
 
@@ -50,6 +51,14 @@ where
 		let file_contents = fs::read(path)?;
 		let value: T = T::from_value(serde_json::from_slice(&file_contents)?, path)?;
 		Ok(value)
+	}
+
+	/// Read an existing primary file without recovery or writes. Used to verify
+	/// every staged profile before committing a multi-file operation.
+	pub(crate) fn open_existing(id: &str, config_dir: &Path) -> Result<Self, anyhow::Error> {
+		let path = config_dir.join(format!("{}.json", id));
+		let value = Self::validate_file_contents(&path)?;
+		Ok(Self { path, value })
 	}
 
 	/// Create a new Store given an ID and storage directory
