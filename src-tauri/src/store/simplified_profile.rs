@@ -60,6 +60,15 @@ impl DiskActionContext {
 	}
 }
 
+/// Get the file extension for a data URL from its MIME subtype, e.g. `png` for `data:image/png;base64,...` and `svg` for `data:image/svg+xml,...`.
+fn data_url_extension(url: &str) -> Option<&str> {
+	let (_, subtype) = url.strip_prefix("data:")?.split_once(',')?.0.split_once('/')?;
+	subtype
+		.split([';', '+'])
+		.next()
+		.filter(|extension| !extension.is_empty() && extension.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-')))
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct DiskActionInstance {
 	pub action: Action,
@@ -92,15 +101,7 @@ impl From<ActionInstance> for DiskActionInstance {
 				*image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2NgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==".to_owned();
 			}
 
-			if image.starts_with("data:") && image.contains('/') && image.contains(',') {
-				let mut extension = image.split_once('/').unwrap().1.split_once(',').unwrap().0;
-				if extension.contains(';') {
-					extension = extension.split_once(';').unwrap().0;
-				}
-				if extension.contains('+') {
-					extension = extension.split_once('+').unwrap().0;
-				}
-
+			if let Some(extension) = data_url_extension(image) {
 				let data = if image.contains(";base64,") {
 					use base64::Engine;
 					let Ok(data) = base64::engine::general_purpose::STANDARD.decode(image.split_once(";base64,").unwrap().1) else {
@@ -108,7 +109,12 @@ impl From<ActionInstance> for DiskActionInstance {
 					};
 					data
 				} else {
-					image.split_once(',').unwrap().1.as_bytes().to_vec()
+					let data = urlencoding::decode_binary(image.split_once(',').unwrap().1.as_bytes()).into_owned();
+					match std::str::from_utf8(&data) {
+						// Standalone SVG files aren't rendered without a namespace.
+						Ok(svg) if extension == "svg" && !svg.contains("http://www.w3.org/2000/svg") => svg.replacen("<svg", r#"<svg xmlns="http://www.w3.org/2000/svg""#, 1).into_bytes(),
+						_ => data,
+					}
 				};
 
 				let filename = format!("{}{}.{}", index, suffix, extension);

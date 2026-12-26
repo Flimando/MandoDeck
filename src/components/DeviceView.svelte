@@ -12,6 +12,7 @@
 	import { inspectedInstance, inspectedParentAction } from "$lib/propertyInspector";
 
 	import { invoke } from "@tauri-apps/api/core";
+	import { listen } from "@tauri-apps/api/event";
 
 	export let device: DeviceInfo;
 	export let profile: Profile;
@@ -20,6 +21,28 @@
 	let cells: Record<string, Key> = {};
 	export function edit(controller: string, position: number) {
 		cells[controller + position]?.edit();
+	}
+
+	type UpdateStateEvent = { context: string; contents: ActionInstance | null };
+	type InstanceRequest = () => Promise<ActionInstance | null>;
+
+	// Creating or moving an instance sends willAppear to its plugin before the backend replies.
+	// If the plugin sets its image or title straight away, that update_state event can arrive first,
+	// and the reply still holds the instance as it was before the change. Prefer the newest update_state.
+	async function withLatestState(destination: Context, request: InstanceRequest): Promise<ActionInstance | null> {
+		const target = `${destination.device}.${destination.profile}.${destination.controller}.${destination.position}.0`;
+		let latest: ActionInstance | null = null;
+
+		const unlisten = await listen<UpdateStateEvent>("update_state", ({ payload }) => {
+			if (payload.context == target) latest = payload.contents;
+		});
+
+		try {
+			const response = await request();
+			return response && latest ? latest : response;
+		} finally {
+			unlisten();
+		}
 	}
 
 	function handleDragStart({ dataTransfer }: DragEvent, controller: string, position: number) {
@@ -41,7 +64,7 @@
 		if (array[context.position]) return;
 		assigning = true;
 		try {
-			const instance = await invoke<ActionInstance | null>("create_instance", { context, action });
+			const instance = await withLatestState(context, () => invoke<ActionInstance | null>("create_instance", { context, action }));
 			if (!instance || context.profile !== profile.id) return;
 			array[context.position] = instance;
 			profile = profile;
@@ -53,7 +76,7 @@
 
 	async function move(source: Context, destination: Context, retain: boolean) {
 		if (source.controller !== destination.controller || slots(destination.controller)[destination.position]) return;
-		const instance = await invoke<ActionInstance | null>("move_instance", { source, destination, retain });
+		const instance = await withLatestState(destination, () => invoke<ActionInstance | null>("move_instance", { source, destination, retain }));
 		if (!instance || destination.profile !== profile.id) return;
 		const array = slots(destination.controller);
 		array[destination.position] = instance;
