@@ -44,8 +44,10 @@
 		.filter((name) => applicationProfiles[name][device.id])
 		.sort((a, b) => (a === "opendeck_default" ? -1 : b === "opendeck_default" ? 1 : a.localeCompare(b)));
 
+	invoke("set_application_manager_open", { open: true });
 	const appListener = listen<string[]>("applications", ({ payload }) => (applications = payload));
 	onDestroy(() => {
+		invoke("set_application_manager_open", { open: false });
 		appListener.then((off) => off());
 	});
 
