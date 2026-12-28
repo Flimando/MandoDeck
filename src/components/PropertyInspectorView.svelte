@@ -180,7 +180,7 @@
 	const nonNull = <T,>(o: T | null): o is T => o != null;
 	$: instances = profile.keys
 		.filter(nonNull)
-		.reduce((prev, current) => prev.concat(current.children ? [current, ...current.children] : current), [] as ActionInstance[])
+		.flatMap((item) => [item, ...(item.children ?? []).flatMap((child) => [child, ...(child.children ?? [])])])
 		.concat(profile.sliders.filter(nonNull))
 		.concat(profile.infobars.filter(nonNull));
 
@@ -308,7 +308,9 @@
 				<button
 					class="control"
 					on:click={() => {
-						if (position) $inspectedParentAction = { device: device.id, profile: profile.id, controller: position.controller, position: position.position };
+						if (!position || !current) return;
+						const nested = profile.keys[position.position]?.context === current.context ? undefined : current.context;
+						$inspectedParentAction = { device: device.id, profile: profile.id, controller: position.controller, position: position.position, nested };
 					}}>{$t("ui.actions")} ({current.children.length})</button
 				>
 			{:else if current}{$t("ui.none")}

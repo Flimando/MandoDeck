@@ -4,6 +4,7 @@
 	import type { DeviceInfo } from "$lib/DeviceInfo";
 	import { actionLabel } from "$lib/actionLabel";
 	import { t } from "$lib/i18n";
+	import { acceptsChild, keyLogic } from "$lib/keyLogic";
 	import { pageAction, pageKeys } from "$lib/pages";
 	import { getWebserverUrl } from "$lib/ports";
 	import { copiedItem, inspectedInstance } from "$lib/propertyInspector";
@@ -67,13 +68,7 @@
 			.sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]))
 			.map(([categoryName, { icon, actions }]): [string, { icon?: string; actions: Action[] }] => {
 				if (filter) actions = actions.filter((action) => action.controllers.includes(filter));
-				if (parentUuid && categoryName === navigation) actions = [];
-				if (parentUuid)
-					actions = actions.filter((action) =>
-						parentUuid === "opendeck.multiaction"
-							? action.supported_in_multi_actions
-							: !["opendeck.multiaction", "opendeck.toggleaction"].includes(action.uuid),
-					);
+				if (parentUuid) actions = actions.filter((action) => acceptsChild(parentUuid!, action));
 				if (!(categoryName === navigation ? $t("pages.title") : categoryName).toLowerCase().includes(lowerCaseQuery)) {
 					actions = actions.filter(
 						(action) => action.name.toLowerCase().includes(lowerCaseQuery) || $actionLabel(action).toLowerCase().includes(lowerCaseQuery),
@@ -206,7 +201,7 @@
 							class="action"
 							class:assignable={canAdd}
 							draggable="true"
-							title={$localisations?.[action.plugin]?.[action.uuid]?.Tooltip ?? action.tooltip}
+							title={action.uuid === keyLogic ? $t("logic.tooltip") : ($localisations?.[action.plugin]?.[action.uuid]?.Tooltip ?? action.tooltip)}
 							role="option"
 							aria-selected="false"
 							tabindex={i == 0 ? 0 : -1}

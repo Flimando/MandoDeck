@@ -37,7 +37,8 @@
 		$inspectedInstance && typeof $inspectedInstance === "object" && $inspectedInstance.device === selectedDevice && $inspectedInstance.profile === profile?.id
 			? $inspectedInstance
 			: null;
-	$: parentAction = $inspectedParentAction && profile?.keys[$inspectedParentAction.position];
+	$: rootAction = $inspectedParentAction && profile?.keys[$inspectedParentAction.position];
+	$: parentAction = $inspectedParentAction?.nested ? rootAction?.children?.find((item) => item.context === $inspectedParentAction?.nested) : rootAction;
 	$: if (
 		$inspectedParentAction &&
 		($inspectedParentAction.device !== selectedDevice || $inspectedParentAction.profile !== profile?.id || !parentAction?.children)
@@ -94,8 +95,10 @@
 		</nav>
 
 		{#if Object.keys(devices).length > 0 && selectedProfiles}
-			{#if $inspectedParentAction}
-				<ParentActionView bind:this={parent} bind:profile={selectedProfiles[selectedDevice]} />
+			{#if $inspectedParentAction && parentAction}
+				{#key parentAction.context}
+					<ParentActionView bind:this={parent} parent={parentAction} bind:profile={selectedProfiles[selectedDevice]} />
+				{/key}
 			{/if}
 
 			{#each Object.entries(devices) as [id, device]}
