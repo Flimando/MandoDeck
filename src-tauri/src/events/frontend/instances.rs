@@ -1,5 +1,8 @@
 use super::Error;
 
+use crate::events::outbound::keypad::cancel_key_logic;
+use crate::key_logic;
+
 use crate::shared::{Action, ActionContext, ActionInstance, ActionState, Context, config_dir};
 use crate::store::profiles::{LocksMut, acquire_locks, acquire_locks_mut, get_instance_mut, get_slot, get_slot_mut, save_profile_now};
 
@@ -7,8 +10,12 @@ use tauri::{AppHandle, Emitter, Manager, command};
 use tokio::fs::remove_dir_all;
 
 #[command]
-pub async fn create_instance(app: AppHandle, mut action: Action, context: Context) -> Result<Option<ActionInstance>, Error> {
+pub async fn create_instance(app: AppHandle, mut action: Action, context: Context, parent_context: Option<ActionContext>) -> Result<Option<ActionInstance>, Error> {
 	if !action.controllers.contains(&context.controller) {
+		return Ok(None);
+	}
+
+	if action.uuid == key_logic::UUID && (context.controller != "Keypad" || action.plugin != "opendeck") {
 		return Ok(None);
 	}
 
@@ -19,15 +26,24 @@ pub async fn create_instance(app: AppHandle, mut action: Action, context: Contex
 	let mut locks = acquire_locks_mut().await;
 	let slot = get_slot_mut(&context, &mut locks).await?;
 
-	if let Some(parent) = slot {
-		if action.plugin == "opendeck" && crate::store::profile_pages::is_navigation(&action.uuid) {
+	if let Some(root) = slot {
+		let Some(parent_context) = parent_context else { return Ok(None) };
+		let Some(index) = root.walk().map(|item| item.context.index).max().and_then(|max| max.checked_add(1)) else {
+			return Ok(None);
+		};
+		let Some(parent) = root.find_mut(&parent_context) else { return Ok(None) };
+		if !parent.accepts_child(&action) {
 			return Ok(None);
 		}
-		let Some(children) = &mut parent.children else { return Ok(None) };
-		let index = match children.last() {
-			None => 1,
-			Some(instance) => instance.context.index + 1,
-		};
+		if parent.action.uuid == key_logic::UUID {
+			let mut settings: key_logic::Settings = serde_json::from_value(parent.settings.clone())?;
+			if !settings.add(index) {
+				return Ok(None);
+			}
+			cancel_key_logic(parent).await;
+			parent.settings = serde_json::to_value(settings)?;
+		}
+		let children = parent.children.as_mut().unwrap();
 
 		let instance = ActionInstance {
 			action: action.clone(),
@@ -35,7 +51,7 @@ pub async fn create_instance(app: AppHandle, mut action: Action, context: Contex
 			states: action.states.clone(),
 			current_state: 0,
 			settings: serde_json::Value::Object(serde_json::Map::new()),
-			children: None,
+			children: (action.uuid == "opendeck.multiaction").then(Vec::new),
 		};
 		children.push(instance.clone());
 
@@ -54,14 +70,20 @@ pub async fn create_instance(app: AppHandle, mut action: Action, context: Contex
 		let locks = acquire_locks().await;
 		let slot = get_slot(&context, &locks).await?.clone();
 		Ok(slot)
+	} else if parent_context.is_some() {
+		Ok(None)
 	} else {
 		let instance = ActionInstance {
 			action: action.clone(),
 			context: ActionContext::from_context(context.clone(), 0),
 			states: action.states.clone(),
 			current_state: 0,
-			settings: serde_json::Value::Object(serde_json::Map::new()),
-			children: if matches!(action.uuid.as_str(), "opendeck.multiaction" | "opendeck.toggleaction") {
+			settings: if action.uuid == key_logic::UUID {
+				serde_json::to_value(key_logic::Settings::default())?
+			} else {
+				serde_json::json!({})
+			},
+			children: if matches!(action.uuid.as_str(), "opendeck.multiaction" | "opendeck.toggleaction" | key_logic::UUID) {
 				Some(vec![])
 			} else {
 				None
@@ -86,6 +108,20 @@ fn instance_images_dir(context: &ActionContext) -> std::path::PathBuf {
 		.join(format!("{}.{}.{}", context.controller, context.position, context.index))
 }
 
+fn relocate_child(instance: &mut ActionInstance, destination: &Context) {
+	instance.context = ActionContext::from_context(destination.clone(), instance.context.index);
+	for (state, original) in instance.states.iter_mut().zip(&instance.action.states) {
+		state.image = if original.image.is_empty() { instance.action.icon.clone() } else { original.image.clone() };
+	}
+}
+
+async fn discard(instance: &ActionInstance) {
+	for item in instance.walk() {
+		let _ = crate::events::outbound::will_appear::will_disappear(item, item.context.index == 0).await;
+		let _ = remove_dir_all(instance_images_dir(&item.context)).await;
+	}
+}
+
 #[command]
 pub async fn move_instance(source: Context, destination: Context, retain: bool) -> Result<Option<ActionInstance>, Error> {
 	if source.controller != destination.controller {
@@ -107,17 +143,11 @@ pub async fn move_instance(source: Context, destination: Context, retain: bool) 
 		return Ok(None);
 	};
 	new.context = ActionContext::from_context(destination.clone(), 0);
-	if let Some(children) = &mut new.children {
-		for (index, instance) in children.iter_mut().enumerate() {
-			instance.context = ActionContext::from_context(destination.clone(), index as u16 + 1);
-			for (i, state) in instance.states.iter_mut().enumerate() {
-				if !instance.action.states[i].image.is_empty() {
-					state.image = instance.action.states[i].image.clone();
-				} else {
-					state.image = instance.action.icon.clone();
-				}
-			}
+	for child in new.children.iter_mut().flatten() {
+		for instance in child.children.iter_mut().flatten() {
+			relocate_child(instance, &destination);
 		}
+		relocate_child(child, &destination);
 	}
 
 	let old_dir = instance_images_dir(&src.as_ref().unwrap().context);
@@ -148,23 +178,14 @@ pub async fn move_instance(source: Context, destination: Context, retain: bool) 
 	if !retain {
 		let src = get_slot_mut(&source, &mut locks).await?;
 		if let Some(old) = src {
-			let _ = crate::events::outbound::will_appear::will_disappear(old, true).await;
-			if let Some(children) = &old.children {
-				for child in children {
-					let _ = crate::events::outbound::will_appear::will_disappear(child, false).await;
-					let _ = remove_dir_all(instance_images_dir(&child.context)).await;
-				}
-			}
-			let _ = remove_dir_all(instance_images_dir(&old.context)).await;
+			cancel_key_logic(old).await;
+			discard(old).await;
 		}
 		*src = None;
 	}
 
-	let _ = crate::events::outbound::will_appear::will_appear(&new).await;
-	if let Some(children) = &new.children {
-		for child in children {
-			let _ = crate::events::outbound::will_appear::will_appear(child).await;
-		}
+	for item in new.walk() {
+		let _ = crate::events::outbound::will_appear::will_appear(item).await;
 	}
 
 	save_profile_now(&destination.device, &mut locks).await?;
@@ -173,30 +194,30 @@ pub async fn move_instance(source: Context, destination: Context, retain: bool) 
 }
 
 #[command]
-pub async fn remove_instance(context: ActionContext) -> Result<(), Error> {
+pub async fn remove_instance(context: ActionContext) -> Result<Option<ActionInstance>, Error> {
 	let mut locks = acquire_locks_mut().await;
 	let slot = get_slot_mut(&(&context).into(), &mut locks).await?;
 	let Some(instance) = slot else {
-		return Ok(());
+		return Ok(None);
 	};
 
+	cancel_key_logic(instance).await;
 	if instance.context == context {
-		let _ = crate::events::outbound::will_appear::will_disappear(instance, true).await;
-		if let Some(children) = &instance.children {
-			for child in children {
-				let _ = crate::events::outbound::will_appear::will_disappear(child, true).await;
-				let _ = remove_dir_all(instance_images_dir(&child.context)).await;
-			}
-		}
-		let _ = remove_dir_all(instance_images_dir(&instance.context)).await;
+		discard(instance).await;
 		*slot = None;
 	} else {
+		let Some(instance) = instance.parent_of_mut(&context) else { return Ok(None) };
 		let children = instance.children.as_mut().unwrap();
 		for (index, child) in children.iter().enumerate() {
 			if child.context == context {
-				let _ = crate::events::outbound::will_appear::will_disappear(child, true).await;
-				let _ = remove_dir_all(instance_images_dir(&child.context)).await;
+				discard(child).await;
 				children.remove(index);
+
+				if instance.action.uuid == key_logic::UUID
+					&& let Some(patterns) = instance.settings["patterns"].as_object_mut()
+				{
+					patterns.remove(&context.index.to_string());
+				}
 
 				if instance.action.uuid == "opendeck.multiaction"
 					&& let Some(settings) = instance.settings.as_object_mut()
@@ -227,7 +248,7 @@ pub async fn remove_instance(context: ActionContext) -> Result<(), Error> {
 
 	save_profile_now(&context.device, &mut locks).await?;
 
-	Ok(())
+	Ok(get_slot_mut(&(&context).into(), &mut locks).await?.clone())
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -371,11 +392,39 @@ pub async fn set_switch_profile_target(app: AppHandle, context: ActionContext, t
 }
 
 #[command]
+pub async fn set_key_logic(context: ActionContext, change: key_logic::Change) -> Result<serde_json::Value, Error> {
+	let mut locks = acquire_locks_mut().await;
+	if context.index != 0 || context.controller != "Keypad" || locks.device_stores.get_selected_profile(&context.device)? != context.profile {
+		return Err(Error::new("Invalid or inactive key".to_owned()));
+	}
+	let parent = get_instance_mut(&context, &mut locks).await?.ok_or_else(|| Error::new("Key no longer exists".to_owned()))?;
+	if parent.action.plugin != "opendeck" || parent.action.uuid != key_logic::UUID {
+		return Err(Error::new("Not a Key Logic action".to_owned()));
+	}
+	let mut settings: key_logic::Settings = serde_json::from_value(parent.settings.clone())?;
+	settings.change(change)?;
+	cancel_key_logic(parent).await;
+	let updated = serde_json::to_value(settings)?;
+	let old = std::mem::replace(&mut parent.settings, updated.clone());
+	if let Err(error) = save_profile_now(&context.device, &mut locks).await {
+		if let Some(parent) = get_instance_mut(&context, &mut locks).await? {
+			parent.settings = old;
+		}
+		return Err(error.into());
+	}
+	Ok(updated)
+}
+
+#[command]
 pub async fn set_child_delay(parent_context: ActionContext, index: usize, delay_ms: u64) -> Result<serde_json::Value, Error> {
 	let mut locks = acquire_locks_mut().await;
 	let Some(parent) = get_instance_mut(&parent_context, &mut locks).await? else {
 		return Ok(serde_json::Value::Null);
 	};
+
+	if parent.action.uuid != "opendeck.multiaction" || index >= parent.children.as_ref().map_or(0, |children| children.len().saturating_sub(1)) {
+		return Err(Error::new("Invalid Multi Action step".to_owned()));
+	}
 
 	let delays = parent.settings.get_mut("delays").and_then(|v| v.as_array_mut());
 	if let Some(arr) = delays {

@@ -36,12 +36,8 @@ pub async fn register_device(uuid: &str, mut event: PayloadEvent<crate::shared::
 			.chain(profile.value.sliders.iter().flatten())
 			.chain(profile.value.infobars.iter().flatten())
 		{
-			if let Some(children) = &instance.children {
-				for child in children {
-					let _ = crate::events::outbound::will_appear::will_appear(child).await;
-				}
-			} else {
-				let _ = crate::events::outbound::will_appear::will_appear(instance).await;
+			for child in instance.walk().filter(|item| item.children.is_none()) {
+				let _ = crate::events::outbound::will_appear::will_appear(child).await;
 			}
 		}
 
@@ -75,12 +71,9 @@ pub async fn deregister_device(uuid: &str, event: PayloadEvent<String>) -> Resul
 			.chain(profile.value.sliders.iter().flatten())
 			.chain(profile.value.infobars.iter().flatten())
 		{
-			if let Some(children) = &instance.children {
-				for child in children {
-					let _ = crate::events::outbound::will_appear::will_disappear(child, false).await;
-				}
-			} else {
-				let _ = crate::events::outbound::will_appear::will_disappear(instance, false).await;
+			crate::events::outbound::keypad::cancel_key_logic(instance).await;
+			for child in instance.walk().filter(|item| item.children.is_none()) {
+				let _ = crate::events::outbound::will_appear::will_disappear(child, false).await;
 			}
 		}
 

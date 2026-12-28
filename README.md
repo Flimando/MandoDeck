@@ -38,6 +38,14 @@ On Linux, reconnect your controller after installing the udev rules. Update shor
 
 These examples use a sample Studio profile in the MandoDeck frontend.
 
+### Key Logic
+
+Drag **Key Logic** onto a free key and select it. Add actions from the library. The first three get **Single tap**, **Double tap** and **Hold**. Use the menu beside an action to choose a different pattern. You can tap up to five times or hold the last press. Each pattern runs one action.
+
+**Max. gap** sets the time from release to the next press (300 ms by default). A tap waits only when another press could complete a longer pattern. **Hold time** sets when a held action starts (500 ms by default). Releasing the key ends the hold.
+
+To run several steps on a double tap, add **Multi Action** to Key Logic, choose **Double tap** and open the Multi Action to configure its steps and delays. Press Escape to return. Key Logic can only be placed directly on a key.
+
 ### Multi Action
 
 Select a Multi Action key to edit its sequence. Here, the Start key runs a command, opens a URL and adjusts the deck brightness. Set the delay between steps in milliseconds.

@@ -103,12 +103,9 @@ pub async fn select_profile_locked(device: &str, id: &str, locks: &mut LocksMut<
 			.chain(old_profile.sliders.iter().flatten())
 			.chain(old_profile.infobars.iter().flatten())
 		{
-			if let Some(children) = &instance.children {
-				for child in children {
-					let _ = crate::events::outbound::will_appear::will_disappear(child, false).await;
-				}
-			} else {
-				let _ = crate::events::outbound::will_appear::will_disappear(instance, false).await;
+			crate::events::outbound::keypad::cancel_key_logic(instance).await;
+			for child in instance.walk().filter(|item| item.children.is_none()) {
+				let _ = crate::events::outbound::will_appear::will_disappear(child, false).await;
 			}
 		}
 		let _ = crate::events::outbound::devices::clear_screen(device.to_owned()).await;
@@ -119,12 +116,8 @@ pub async fn select_profile_locked(device: &str, id: &str, locks: &mut LocksMut<
 			.chain(new_profile.sliders.iter().flatten())
 			.chain(new_profile.infobars.iter().flatten())
 		{
-			if let Some(children) = &instance.children {
-				for child in children {
-					let _ = crate::events::outbound::will_appear::will_appear(child).await;
-				}
-			} else {
-				let _ = crate::events::outbound::will_appear::will_appear(instance).await;
+			for child in instance.walk().filter(|item| item.children.is_none()) {
+				let _ = crate::events::outbound::will_appear::will_appear(child).await;
 			}
 		}
 	}

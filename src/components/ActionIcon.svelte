@@ -12,6 +12,7 @@
 			"com.amansprojects.starterpack.devicebrightness",
 			"M16.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0Z M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
 		],
+		["opendeck.keylogic", "M2 17h2V7h4v10h4V7h8v10h2"],
 		["opendeck.multiaction", "M4 5l7 7-7 7 M12 5l7 7-7 7"],
 		["opendeck.toggleaction", "M8 6h8a6 6 0 1 1 0 12H8A6 6 0 0 1 8 6Z M18 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z"],
 		["opendeck.page.previous", "M20 12H4l7-7 M4 12l7 7"],

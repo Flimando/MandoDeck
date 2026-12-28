@@ -451,6 +451,36 @@ pub struct ActionInstance {
 }
 
 impl ActionInstance {
+	// Only Key Logic can contain another parent (a Multi Action). All levels
+	// share one context index space per physical key for plugin communication.
+	pub fn walk(&self) -> impl Iterator<Item = &Self> {
+		std::iter::once(self).chain(self.children.iter().flatten().flat_map(|child| std::iter::once(child).chain(child.children.iter().flatten())))
+	}
+
+	pub fn find_mut(&mut self, context: &ActionContext) -> Option<&mut Self> {
+		if self.context == *context {
+			return Some(self);
+		}
+		self.children.as_mut()?.iter_mut().find_map(|child| child.find_mut(context))
+	}
+
+	pub fn parent_of_mut(&mut self, context: &ActionContext) -> Option<&mut Self> {
+		if self.children.as_ref()?.iter().any(|child| child.context == *context) {
+			return Some(self);
+		}
+		self.children.as_mut()?.iter_mut().find_map(|child| child.parent_of_mut(context))
+	}
+
+	pub fn accepts_child(&self, action: &Action) -> bool {
+		if !action.controllers.iter().any(|controller| controller == "Keypad") || self.children.is_none() {
+			return false;
+		}
+		if action.plugin == "opendeck" || matches!(action.uuid.as_str(), "opendeck.multiaction" | "opendeck.toggleaction" | crate::key_logic::UUID) {
+			return self.action.uuid == crate::key_logic::UUID && action.plugin == "opendeck" && action.uuid == "opendeck.multiaction";
+		}
+		self.action.uuid != "opendeck.multiaction" || action.supported_in_multi_actions
+	}
+
 	/// The bundled Switch Profile inspector is rendered by the host.
 	pub fn is_starterpack_switch_profile(&self) -> bool {
 		self.action.plugin == "com.amansprojects.starterpack.sdPlugin" && self.action.uuid == "com.amansprojects.starterpack.switchprofile"
@@ -503,8 +533,64 @@ pub static CATEGORIES: LazyLock<RwLock<HashMap<String, Category>>> = LazyLock::n
 					}
 				))
 				.unwrap(),
+				serde_json::from_value(serde_json::json!({
+					"name": "Key Logic",
+					"icon": "opendeck/key-logic.svg",
+					"plugin": "opendeck",
+					"uuid": crate::key_logic::UUID,
+					"tooltip": "Choose an action by tapping or holding a key",
+					"controllers": ["Keypad"],
+					"states": [{ "image": "opendeck/key-logic.svg" }],
+					"supported_in_multi_actions": false
+				}))
+				.unwrap(),
 			],
 		},
 	);
 	RwLock::new(hashmap)
 });
+
+#[cfg(test)]
+mod key_logic_tests {
+	use super::*;
+
+	fn instance(uuid: &str, index: u16, children: Option<Vec<ActionInstance>>) -> ActionInstance {
+		serde_json::from_value(serde_json::json!({
+			"action": {"uuid": uuid, "name": uuid, "plugin": if children.is_some() { "opendeck" } else { "example" }, "states": [{}]},
+			"context": format!("sd-test.Default.Keypad.2.{index}"),
+			"states": [{}], "current_state": 0, "settings": {}, "children": children,
+		}))
+		.unwrap()
+	}
+
+	#[test]
+	fn only_key_logic_accepts_multi_actions() {
+		let logic = instance(crate::key_logic::UUID, 0, Some(vec![]));
+		let multi = instance("opendeck.multiaction", 1, Some(vec![]));
+		let toggle = instance("opendeck.toggleaction", 0, Some(vec![]));
+		assert!(logic.accepts_child(&multi.action));
+		for parent in [&logic, &multi, &toggle] {
+			assert!(!parent.accepts_child(&logic.action));
+			assert!(!parent.accepts_child(&toggle.action));
+		}
+		assert!(!multi.accepts_child(&multi.action));
+		assert!(!toggle.accepts_child(&multi.action));
+		let mut step = instance("example.input", 2, None);
+		assert!(multi.accepts_child(&step.action));
+		step.action.supported_in_multi_actions = false;
+		assert!(!multi.accepts_child(&step.action));
+	}
+
+	#[test]
+	fn nested_step_contexts_resolve_with_sparse_indices() {
+		let step = instance("example.input", 7, None);
+		let context = step.context.clone();
+		let multi = instance("opendeck.multiaction", 2, Some(vec![step]));
+		let mut root = instance(crate::key_logic::UUID, 0, Some(vec![multi, instance("example.other", 5, None)]));
+		assert_eq!(root.walk().map(|item| item.context.index).collect::<Vec<_>>(), [0, 2, 7, 5]);
+		assert_eq!(root.parent_of_mut(&context).unwrap().context.index, 2);
+		root.find_mut(&context).unwrap().settings = serde_json::json!({"sample": 42});
+		let restored: ActionInstance = serde_json::from_value(serde_json::to_value(root).unwrap()).unwrap();
+		assert_eq!(restored.walk().find(|item| item.context == context).unwrap().settings["sample"], 42);
+	}
+}

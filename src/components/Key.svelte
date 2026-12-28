@@ -11,6 +11,7 @@
 	import InstanceEditor from "./InstanceEditor.svelte";
 
 	import { t } from "$lib/i18n";
+	import { isParent } from "$lib/keyLogic";
 	import { actionLabel } from "$lib/actionLabel";
 
 	import { copiedItem, inspectedInstance, inspectedParentAction, openContextMenu } from "$lib/propertyInspector";
@@ -72,7 +73,7 @@
 			$inspectedInstance = context;
 			return;
 		}
-		if (slot.action.uuid == "opendeck.multiaction" || slot.action.uuid == "opendeck.toggleaction") {
+		if (isParent(slot.action.uuid)) {
 			$inspectedParentAction = context;
 		} else {
 			$inspectedInstance = slot.context;

@@ -64,7 +64,17 @@ impl ProfileStores {
 					if !keep_instance(instance) {
 						*slot = None;
 					} else if let Some(children) = &mut instance.children {
-						children.retain_mut(|child| keep_instance(child));
+						children.retain_mut(|child| {
+							if let Some(steps) = &mut child.children {
+								steps.retain(&keep_instance);
+							}
+							keep_instance(child)
+						});
+						if instance.action.uuid == crate::key_logic::UUID
+							&& let Some(patterns) = instance.settings["patterns"].as_object_mut()
+						{
+							patterns.retain(|id, _| children.iter().any(|child| child.context.index.to_string() == *id));
+						}
 					}
 				}
 			}
@@ -205,15 +215,7 @@ impl ProfileStores {
 		let mut all = vec![];
 		for store in self.stores.values() {
 			for instance in store.value.keys.iter().chain(&store.value.sliders).chain(&store.value.infobars).flatten() {
-				if instance.action.plugin == plugin {
-					all.push(instance.context.clone());
-				} else if let Some(children) = &instance.children {
-					for child in children {
-						if child.action.plugin == plugin {
-							all.push(child.context.clone());
-						}
-					}
-				}
+				all.extend(instance.walk().filter(|item| item.action.plugin == plugin).map(|item| item.context.clone()));
 			}
 		}
 		all
@@ -373,34 +375,12 @@ pub async fn get_slot_mut<'a>(context: &crate::shared::Context, locks: &'a mut L
 
 pub async fn get_instance<'a>(context: &crate::shared::ActionContext, locks: &'a Locks<'_>) -> Result<Option<&'a crate::shared::ActionInstance>, anyhow::Error> {
 	let slot = get_slot(&(context.into()), locks).await?;
-	if let Some(instance) = slot {
-		if instance.context == *context {
-			return Ok(Some(instance));
-		} else if let Some(children) = &instance.children {
-			for child in children {
-				if child.context == *context {
-					return Ok(Some(child));
-				}
-			}
-		}
-	}
-	Ok(None)
+	Ok(slot.as_ref().and_then(|root| root.walk().find(|item| item.context == *context)))
 }
 
 pub async fn get_instance_mut<'a>(context: &crate::shared::ActionContext, locks: &'a mut LocksMut<'_>) -> Result<Option<&'a mut crate::shared::ActionInstance>, anyhow::Error> {
 	let slot = get_slot_mut(&(context.into()), locks).await?;
-	if let Some(instance) = slot {
-		if instance.context == *context {
-			return Ok(Some(instance));
-		} else if let Some(children) = &mut instance.children {
-			for child in children {
-				if child.context == *context {
-					return Ok(Some(child));
-				}
-			}
-		}
-	}
-	Ok(None)
+	Ok(slot.as_mut().and_then(|root| root.find_mut(context)))
 }
 
 pub async fn mark_profile_stale(device_id: &str, locks: &mut LocksMut<'_>) -> Result<(), anyhow::Error> {

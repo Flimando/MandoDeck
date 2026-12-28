@@ -6,6 +6,7 @@ mod device_sleep;
 mod elgato;
 mod encoder_layouts;
 mod events;
+mod key_logic;
 mod plugins;
 mod power_events;
 mod shared;
@@ -91,6 +92,7 @@ async fn main() {
 			frontend::instances::set_page_destination,
 			frontend::instances::set_switch_profile_target,
 			frontend::instances::set_child_delay,
+			frontend::instances::set_key_logic,
 			frontend::instances::update_image,
 			frontend::instances::trigger_virtual_press,
 			frontend::profiles::get_profiles,
